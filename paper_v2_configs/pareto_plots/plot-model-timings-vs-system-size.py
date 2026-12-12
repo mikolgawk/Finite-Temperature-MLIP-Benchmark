@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import math
+import textwrap
 import warnings
 from pathlib import Path
 from types import ModuleType
@@ -343,6 +344,7 @@ def plot_timings_vs_size(
 			if graph_config["max_neighbors"] is not None:
 				graph_description += f", max {graph_config['max_neighbors']} neighbors"
 			panel_heading += f" — {graph_description}"
+		panel_heading = textwrap.fill(panel_heading, width=32, break_long_words=False, break_on_hyphens=False)
 		ax.scatter(
 			model_values[x_column],
 			model_values["milliseconds_per_step"],

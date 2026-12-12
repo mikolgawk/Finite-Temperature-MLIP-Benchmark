@@ -13,6 +13,8 @@ CONFIG_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(CONFIG_DIR))
 from system_filters import filter_pressure_systems
 from model_display_names import normalize_display_key
+from metric_sources import source_from_path
+from paper_models import filter_paper_models
 
 SOURCES = (
     "mlip-trajs-ase",
@@ -119,7 +121,9 @@ def load_rdf(path: Path) -> pd.DataFrame:
     else:
         out["rdf_similarity_percent"] = values_to_percent(df[similarity_col])
         out["rdf_error_percent"] = 100.0 - out["rdf_similarity_percent"]
-    return out.groupby("model", as_index=False).mean(numeric_only=True)
+    return filter_paper_models(
+        out.groupby("model", as_index=False).mean(numeric_only=True), source_from_path(path)
+    )
 
 
 def load_vdos(path: Path) -> pd.DataFrame:
@@ -157,7 +161,9 @@ def load_vdos(path: Path) -> pd.DataFrame:
     else:
         out["vdos_similarity_percent"] = values_to_percent(df[similarity_col])
         out["vdos_error_percent"] = 100.0 - out["vdos_similarity_percent"]
-    return out.groupby("model", as_index=False).mean(numeric_only=True)
+    return filter_paper_models(
+        out.groupby("model", as_index=False).mean(numeric_only=True), source_from_path(path)
+    )
 
 
 def load_pressure(
@@ -206,4 +212,6 @@ def load_pressure(
         out["pressure_error_percent"] = values_to_percent(df[error_col])
     else:
         out["pressure_error_percent"] = 100.0 - values_to_percent(df[similarity_col])
-    return out.groupby("model", as_index=False).mean(numeric_only=True)
+    return filter_paper_models(
+        out.groupby("model", as_index=False).mean(numeric_only=True), source_from_path(path)
+    )

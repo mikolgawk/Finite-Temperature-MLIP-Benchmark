@@ -46,6 +46,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models, include_paper_model
 from system_filters import add_molecular_crystal_option, filter_pressure_systems
 from metric_sources import cohort_model_files
 from subplot_filters import display_error_percent, display_full_error_legend, fit_subplot_legends
@@ -78,8 +79,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(name)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object | None = None) -> str:
+    return display_model_name(model, source)
 
 SYSTEMS = {
     "Pure metals": ["bulkAu_1500K_Kapil", "bulkAg_600K_Kapil", "bulkCu_1000K_Kapil"],
@@ -109,8 +110,8 @@ STRUCTURE_TO_TYPE = {
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
 
 TIER_DEFS = [
     ("Tier 1", TIER_1, palette[2]),
@@ -244,9 +245,10 @@ def make_bin_edges(reference_values: np.ndarray, candidate_arrays: list[np.ndarr
     return np.linspace(lo, hi, bins + 1)
 
 
-def format_model_label(model_name: str, mae_gpa: float | None, prefix: str | None = None) -> str:
+def format_model_label(model_name: str, mae_gpa: float | None, prefix: str | None = None,
+                       source: object | None = None) -> str:
     model_key = normalize_model_name(model_name)
-    label = display_name(model_key)
+    label = display_name(model_key, source)
     if prefix:
         label = f"{prefix}: {label}"
     if mae_gpa is None or not np.isfinite(mae_gpa):
@@ -270,6 +272,7 @@ def draw_tier_histograms(
     worst_model,
     scores,
     tier_color,
+    source: object | None = None,
 ) -> None:
     """Draw one matched reference and the selected solid/dashed predictions."""
     reference_model = next(
@@ -287,12 +290,13 @@ def draw_tier_histograms(
             label=format_model_label(
                 best_model, scores.get(best_model),
                 prefix="Best/Worst" if best_model == worst_model else "Best",
+                source=source,
             ),
         )
     if worst_model is not None and worst_model != best_model and worst_model in values_by_model:
         draw_histogram(
             values_by_model[worst_model], color=tier_color, linestyle="--",
-            label=format_model_label(worst_model, scores.get(worst_model), prefix="Worst"),
+            label=format_model_label(worst_model, scores.get(worst_model), prefix="Worst", source=source),
         )
 
 
@@ -414,6 +418,8 @@ def collect_histogram_panels(
     reference_data: dict[str, dict[str, np.ndarray]] = {}
     for model_file in model_files:
         model_name = parse_model_name(model_file)
+        if not include_paper_model(model_name, source=pressures_dir):
+            continue
         try:
             matched_reference = resolve_model_reference_pressure_file(
                 pressures_dir, model_file, reference_file, legacy_reference_files()
@@ -500,10 +506,11 @@ def collect_histogram_panels(
     return available_panels
 
 
-def draw_overall_pressure_mae_plot(ax, ranking_df: pd.DataFrame, panel_label: str) -> None:
+def draw_overall_pressure_mae_plot(ax, ranking_df: pd.DataFrame, panel_label: str,
+                                 source: object | None = None) -> None:
     if "model" not in ranking_df.columns:
         raise ValueError("Missing required column in input CSV: 'model'")
-    df = ranking_df.copy()
+    df = filter_paper_models(ranking_df, source=source)
     df["pressure_mae_GPa"] = get_overall_pressure_mae_per_model(df)
     df["model_key"] = df["model"].apply(lambda model: normalize_model_name(str(model)))
     df = df.dropna(subset=["pressure_mae_GPa"])
@@ -550,8 +557,9 @@ def draw_overall_pressure_mae_plot(ax, ranking_df: pd.DataFrame, panel_label: st
     bottom.set_xlabel("Model")
     bottom.set_ylabel("Pressure MAE [GPa]")
     bottom.set_xticks(x)
-    bottom.set_xticklabels([display_name(model) for model in models], rotation=45,
-                           ha="right", fontsize=FONT_SIZE)
+    bottom.set_xticklabels([display_name(model, source).replace(" (", "\n(", 1)
+                            for model in models], rotation=45, rotation_mode="anchor",
+                           ha="right", multialignment="right", fontsize=FONT_SIZE)
     top.text(-0.01, 1.01, panel_label, transform=top.transAxes,
              ha="right", va="bottom", fontsize=FONT_SIZE)
     annotate_tier_medians(
@@ -588,7 +596,7 @@ def plot_combined(
         nrows=n_hist_rows + 2,
         ncols=n_hist_cols * 2,
         figure=fig,
-        height_ratios=[0.78, 0.22] + [1.15] * n_hist_rows,
+        height_ratios=[0.78, 0.38] + [1.15] * n_hist_rows,
         hspace=0.48,
         wspace=0.30,
     )
@@ -596,7 +604,7 @@ def plot_combined(
     panel_labels = [f"({chr(97 + i)})" for i in range(n_panels + 1)]
 
     overall_ax = fig.add_subplot(outer_gs[0, :])
-    draw_overall_pressure_mae_plot(overall_ax, ranking_df, panel_labels[0])
+    draw_overall_pressure_mae_plot(overall_ax, ranking_df, panel_labels[0], pressures_dir)
 
     for idx, (
         system_type,
@@ -684,6 +692,7 @@ def plot_combined(
             draw_tier_histograms(
                 draw_histogram, tier_models, references_by_model, values_by_model,
                 best_model, worst_model, scores, tier_color,
+                source=pressures_dir,
             )
 
             if is_right_col:

@@ -36,11 +36,11 @@ atoms, using the same convention as TorchSim and the all-atom `3MN` denominator.
 Input constraints are preserved. Existing Pt/H2O force RMSEs from the previous
 constrained-force comparison must be recomputed; normal resume retains them.
 
-Reruns preserve existing CSV results. When a `.failures.json` sidecar exists,
-only its listed trajectories are retried, including systems with failed frames.
-New result rows are appended; an existing partial row for a retried trajectory
-is replaced to avoid duplicates. Without a sidecar, only trajectories missing
-from the CSV are evaluated. Results and remaining failures are checkpointed after
+Reruns retry trajectories in the failures sidecar, or evaluate trajectories
+missing from the CSV when the sidecar is absent. Both paths also re-evaluate
+rows whose frame counts differ from a curated prefix in `md_metadata.json`.
+CuZrAl uses the first 1,418 reference frames. Each new evaluation replaces the
+previous row for that trajectory. Results and remaining failures are checkpointed after
 each trajectory, and the sidecar is removed once all failures are resolved.
 Saved paths still match after moving the reference data root. Use `--force` to
 discard saved results and recompute all trajectories.

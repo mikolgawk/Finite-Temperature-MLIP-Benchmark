@@ -1,6 +1,9 @@
 We estimate the classical mass-weighted vibrational density of states from
 the reference and MLIP trajectories using identical preprocessing and
-spectral-estimation settings. Positions are first unwrapped across periodic
+spectral-estimation settings. For CuZrAl we take the first 1,418 frames
+of each trajectory. These span the longer of two continuous stretches in
+the original reference, which has a positional discontinuity between zero-based
+frames 1417 and 1418. Positions are first unwrapped across periodic
 boundaries. Velocities are reconstructed by central differences,
 $\mathbf{v}_i(t_j)=[\mathbf{r}_i(t_{j+1})-\mathbf{r}_i(t_{j-1})]/(2\Delta t)$,
 discarding the two endpoint frames. We use Welch averaging of one-sided

@@ -26,6 +26,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models, include_paper_model
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
 from md_success import registered_md_failure_reason
@@ -74,25 +75,17 @@ def base_model_key(name: str) -> str:
         if key.endswith(suffix):
             key = key.removesuffix(suffix)
             break
-    return key
+    return normalize_display_key(key)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source=None) -> str:
+    return display_model_name(model, source=source)
 
 
 TIER_1 = ["chgnet", "mace-mp-0", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl"]
-TIER_4 = ["mace-mh-omat", "uma-s-omat", "uma-m-omat"]
-
-ACCELERATED_TIER_3 = {
-    "grace-oam",
-    "mattersim-v1-5m",
-    "pet-oam-xl",
-    "pet-omat-xl",
-}
-ACCELERATED_SUFFIXES = ("-torchscript", "-compiled", "-compile", "-turbo")
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "mace-mh-omat", "uma-s-omat", "uma-m-omat"]
 
 TIER_COLORS = {
     "Tier 1": palette[2],
@@ -120,6 +113,8 @@ def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool =
         if registered_md_failure_reason(csv_path):
             continue
         model = metric_model_key(csv_path.stem.removeprefix("md_timing_"))
+        if not include_paper_model(model, source=timings_dir):
+            continue
         try:
             timing = pd.read_csv(csv_path)
             if len(timing) != 1 or "seconds_per_step" not in timing.columns:
@@ -154,6 +149,7 @@ def load_and_merge(timings_dir: Path, rdf_file: Path, include_molecular_crystals
     missing_rdf = rdf_needed - set(rdf_df.columns)
     if missing_rdf:
         raise ValueError(f"Missing columns in RDF scores file: {sorted(missing_rdf)}")
+    rdf_df = filter_paper_models(rdf_df, source=rdf_file, model_column="Calculator")
 
     rdf_small = rdf_df[["Calculator"]].copy()
     if "Mean RDF Error [%]" in rdf_df.columns:
@@ -211,15 +207,8 @@ def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
 
 
 def model_tier(model_name: str) -> str:
-    execution_key = metric_model_key(model_name)
+    # Execution suffixes retain the base model's training-data tier.
     architecture_key = base_model_key(model_name)
-    is_accelerated = execution_key.endswith(ACCELERATED_SUFFIXES)
-
-    # Accelerated execution suffixes describe implementation, not model quality.
-    # Only architectures explicitly listed above receive an accelerated override;
-    # MACE-MH-OMAT and UMA retain their base Tier 4 classification.
-    if is_accelerated and architecture_key in ACCELERATED_TIER_3:
-        return "Tier 3"
     if architecture_key in TIER_1:
         return "Tier 1"
     if architecture_key in TIER_2:
@@ -231,7 +220,7 @@ def model_tier(model_name: str) -> str:
     return "Other"
 
 
-def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
+def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
     pareto_mask = is_pareto_optimal(df)
 
     all_df = df.copy()
@@ -283,7 +272,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
     for xi, yi, model in zip(x_vals, y_vals, all_df["model"]):
         offset, horizontal, vertical = inward_label_offset(ax, float(xi))
         label = ax.annotate(
-            display_name(str(model)),
+            display_name(str(model), source=source),
             xy=(xi, yi),
             xytext=offset,
             textcoords="offset points",
@@ -327,7 +316,7 @@ def main() -> None:
     args = parser.parse_args()
 
     merged = load_and_merge(Path(args.timings_dir), Path(args.rdf_scores_file), args.include_molecular_crystals)
-    plot_pareto(merged, Path(args.output_file))
+    plot_pareto(merged, Path(args.output_file), source=args.rdf_scores_file)
 
 
 if __name__ == "__main__":

@@ -192,6 +192,7 @@ def add_point_labels(
     sub: pd.DataFrame,
     labels_to_show: set[str] | None,
     label_font_size: int,
+    source: str | Path | None = None,
 ) -> None:
     for _, row in sub.iterrows():
         model = str(row["calculator"])
@@ -203,7 +204,7 @@ def add_point_labels(
             float(row["x_value"]),
         )
         txt = ax.annotate(
-            display_name(model),
+            display_name(model, source),
             xy=(row["x_value"], row["y_value"]),
             xytext=xytext,
             textcoords="offset points",
@@ -233,6 +234,7 @@ def plot_correlation_panel(
     threshold: float,
     max_labels: int | None,
     label_font_size: int,
+    source: str | Path | None = None,
 ) -> list[str]:
     sub = finite_panel_data(sub, x_col, y_col)
     sub["x_value"] = sub[x_col].astype(float)
@@ -248,7 +250,7 @@ def plot_correlation_panel(
     labels_to_show = None
     if label_mode == "outliers":
         labels_to_show = select_outlier_labels(sub, x_col, y_col, threshold, max_labels)
-    add_point_labels(ax, sub, labels_to_show, label_font_size)
+    add_point_labels(ax, sub, labels_to_show, label_font_size, source)
 
     try:
         if np.nanstd(x) > 0.0:
@@ -331,6 +333,7 @@ def render_figure(
     label_font_size: int,
     exclude_hydrogen_force_rmse: bool = False,
     exclude_pt_water: bool = False,
+    source: str | Path | None = None,
 ) -> dict[str, list[str]]:
     tier_colors = {
         "tier_1": palette[2],
@@ -391,6 +394,7 @@ def render_figure(
                 threshold=threshold,
                 max_labels=max_labels,
                 label_font_size=label_font_size,
+                source=source,
             )
 
     add_tier_legend(fig, tier_colors)
@@ -545,7 +549,7 @@ def main() -> None:
     if args.data_only or args.show_outlier_summary:
         print("Main-figure outlier labels:")
         for panel, models in outlier_label_summary(df, args.outlier_z_threshold, args.max_labels_per_panel).items():
-            labels = ", ".join(display_name(model) for model in models) if models else "none"
+            labels = ", ".join(display_name(model, args.source) for model in models) if models else "none"
             print(f"  {panel}: {labels}")
     if args.data_only:
         return
@@ -560,6 +564,7 @@ def main() -> None:
         label_font_size=OUTLIER_LABEL_FONT_SIZE,
         exclude_hydrogen_force_rmse=args.exclude_hydrogen_force_rmse,
         exclude_pt_water=args.exclude_pt_water,
+        source=args.source,
     )
 
     if args.si_output_file:
@@ -574,6 +579,7 @@ def main() -> None:
             label_font_size=SI_LABEL_FONT_SIZE,
             exclude_hydrogen_force_rmse=args.exclude_hydrogen_force_rmse,
             exclude_pt_water=args.exclude_pt_water,
+            source=args.source,
         )
 
 

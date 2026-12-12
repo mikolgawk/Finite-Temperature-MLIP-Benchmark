@@ -39,11 +39,11 @@ class Figure7Tests(unittest.TestCase):
             "model": ["orb-v2", "mace-mp-0", "nequip", "uma-s-omat"],
             "mean_time_per_step_ms": [10.0, 25.0, 80.0, 120.0],
             "Combined Error [%]": [29.0, 32.0, 25.0, 23.0],
-            "dataset": "eager",
+            "dataset": "mlip-trajs-torchsim-eager",
         })
         accelerated = eager.assign(
             mean_time_per_step_ms=eager.mean_time_per_step_ms / 2,
-            dataset="accelerated",
+            dataset="mlip-trajs-torchsim-accelerated",
         )
         for frame in (eager, pd.concat([eager, accelerated], ignore_index=True)):
             with self.subTest(datasets=frame.dataset.unique().tolist()):
@@ -55,7 +55,7 @@ class Figure7Tests(unittest.TestCase):
                 for ax, (_, rows) in zip(fig.axes, frame.groupby("dataset", sort=False)):
                     labels = [text for text in ax.texts if isinstance(text, Annotation)]
                     expected = {
-                        figure_7.display_name(row.model):
+                        figure_7.display_name(row.model, row.dataset):
                         (row.mean_time_per_step_ms, row["Combined Error [%]"])
                         for _, row in rows.iterrows()
                     }

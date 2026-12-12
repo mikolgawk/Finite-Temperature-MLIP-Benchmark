@@ -91,6 +91,21 @@ class PressurePipelineTests(unittest.TestCase):
         r, m, start, end = pipeline.match_time_window(ref, model)
         self.assertEqual((len(r), len(m), start, end), (5, 3, 0, 8))
 
+    def test_archived_reference_csv_uses_current_frame_count(self):
+        saved = self.root / "reference.csv"
+        pd.DataFrame({
+            "trajectory_file": [f"{self.structure}/traj.extxyz"] * 4,
+            "frame_index": [0, 1, 2, 3],
+            "pressure_GPa": [1., 2., 3., 40.],
+        }).to_csv(saved, index=False)
+        metadata = {self.structure: {**self.meta, "n_frames": 3}}
+        ref = pipeline.read_reference_csv(saved, metadata)
+        mlip = pipeline.read_stress_frames(self.hdf(), self.meta)
+        reference, model, start, end = pipeline.match_time_window(ref, mlip)
+        self.assertEqual((start, end), (0., 8.))
+        self.assertEqual(reference.frame_index.tolist(), [0, 1, 2])
+        self.assertEqual(model.frame_index.tolist(), [0, 1, 2])
+
     def test_complete_pipeline_and_matched_reference_rescoring(self):
         self.hdf(n=4)
         interface = self.root / "mlip/Pt111w24H2O_380K_Heenen_VASP/nvt_test.h5"

@@ -112,6 +112,7 @@ from pathlib import Path
 import torch
 import torch_sim as ts
 from ase.io import read
+from torch_sim.units import UnitSystem
 
 
 HERE = Path(__file__).resolve().parent
@@ -123,6 +124,10 @@ CHAIN_LENGTH = 1
 CHAIN_STEPS = 1
 SY_STEPS = 3
 SEED = 42
+# torch-sim 0.5.2's ts.integrate converts only `timestep` (ps) to internal time
+# units; thermostat tau/gamma kwargs are passed through unconverted (0.6.1 converts
+# them). Convert them here so tau is really tau_fs, not tau_fs / 98.23.
+PS_TO_INTERNAL_TIME = float(UnitSystem.metal.time)  # internal units per ps (~98.23)
 STATE_DTYPE = torch.float32
 
 
@@ -168,11 +173,11 @@ def run_torchsim_md(
             if thermostat == "Langevin":
                 integrator = ts.Integrator.nvt_langevin
                 init_kwargs = {}
-                step_kwargs = {"gamma": 1000.0 / tau_fs}
+                step_kwargs = {"gamma": 1000.0 / tau_fs / PS_TO_INTERNAL_TIME}
             elif thermostat == "Nose-Hoover":
                 integrator = ts.Integrator.nvt_nose_hoover
                 init_kwargs = {
-                    "tau": tau_fs / 1000.0,
+                    "tau": tau_fs / 1000.0 * PS_TO_INTERNAL_TIME,
                     "chain_length": CHAIN_LENGTH,
                     "chain_steps": CHAIN_STEPS,
                     "sy_steps": SY_STEPS,
@@ -181,7 +186,7 @@ def run_torchsim_md(
             else:
                 integrator = ts.Integrator.nvt_vrescale
                 init_kwargs = {}
-                step_kwargs = {"tau": tau_fs / 1000.0}
+                step_kwargs = {"tau": tau_fs / 1000.0 * PS_TO_INTERNAL_TIME}
 
             atoms0 = read(init_file, index=0)
             out_dir.mkdir(parents=True, exist_ok=True)

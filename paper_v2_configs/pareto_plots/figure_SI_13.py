@@ -78,14 +78,14 @@ def normalize_model_name(name: str) -> str:
 	return str(name).strip().lower()
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object = None) -> str:
+    return display_model_name(model, source=source)
 
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "eq-v2-m-omat"]
+TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo", "orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript"]
 
 
 TIER_COLORS = {
@@ -342,7 +342,7 @@ def model_tier(model_name: str) -> str:
 	return "Other"
 
 
-def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
+def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -> None:
 	pareto_mask = is_pareto_optimal(df)
 
 	all_df = df.copy()
@@ -400,7 +400,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
 	for xi, yi, model_name in zip(x_vals, y_vals, all_df["model"].values):
 		offset, horizontal, vertical = inward_label_offset(ax, float(xi))
 		txt = ax.annotate(
-			display_name(str(model_name)),
+			display_name(str(model_name), source),
 			xy=(xi, yi),
 			xytext=offset,
 			textcoords="offset points",
@@ -557,7 +557,7 @@ def main() -> None:
 	merged.to_csv(output_csv, index=False)
 	print(f"Saved merged RDF/VDOS/pressure metrics: {output_csv}")
 
-	plot_pareto(merged, Path(args.output_file))
+	plot_pareto(merged, Path(args.output_file), source=args.source)
 
 
 if __name__ == "__main__":

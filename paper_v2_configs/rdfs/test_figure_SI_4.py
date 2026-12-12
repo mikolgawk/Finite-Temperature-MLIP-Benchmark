@@ -54,6 +54,7 @@ class FigureSI4Tests(unittest.TestCase):
         self.model("grace-mp", 100., with_curve=False)
         self.model("eSEN-30M-OAM-force-only", 10.)
         self.model("eq-v2-M-omat-force-only", 12.)
+        self.model("uma-m-omat-force-only", 1.)
         self.model("uma-m-omat-compile-force-only", 21.)
         self.model("uma-m-omat-turbo-force-only", 22.)
         reference, tiers = panel.load_panel_data(self.scores, self.saved)
@@ -61,17 +62,27 @@ class FigureSI4Tests(unittest.TestCase):
         np.testing.assert_array_equal(reference[0], [0, 1, 2])
         self.assertAlmostEqual(tiers[0].mean_error, 200. / 3)
         self.assertEqual([curve[0] for curve in tiers[0].curves],
-                         ["MACE-MP-0 (20.0%)", "CHGNet (80.0%)"])
+                         ["MACE-MP-0 (20.0%)", "CHGNet (ASE eager) (80.0%)"])
         self.assertEqual([curve[2] for curve in tiers[0].curves], ["-", "--"])
         self.assertEqual(tiers[0].legend_only, [])
         self.assertTrue(np.isnan(tiers[1].mean_error))
         self.assertEqual(tiers[1].curves, [])
         self.assertEqual(tiers[2].mean_error, 11.)
         self.assertEqual([curve[0] for curve in tiers[2].curves],
-                         ["eSEN-30M-OAM (10.0%)", "EquiformerV2 (12.0%)"])
-        self.assertEqual(tiers[3].mean_error, 21.5)
+                         ["eSEN-30M-OAM (eager) (10.0%)", "EquiformerV2 (eager) (12.0%)"])
+        self.assertEqual(tiers[3].mean_error, 22.)
         self.assertEqual([curve[0] for curve in tiers[3].curves],
-                         ["UMA-M-P1 (compile) (21.0%)", "UMA-M-P1 (turbo) (22.0%)"])
+                         ["UMA-M-P1 (22.0%)"])
+
+        overall = self.scores / "rdf_similarity_scores_same_simulation_length.csv"
+        pd.DataFrame({
+            "Calculator": ["uma-m-omat-force-only", "uma-m-omat-compile-force-only",
+                           "uma-m-omat-turbo-force-only", "mace-mp-0-compile"],
+            "Mean RDF Error [%]": [1., 21., 22., 20.],
+        }).to_csv(overall, index=False)
+        selected = panel.rdf.load_overall_scores(overall)
+        self.assertEqual(selected.Calculator.tolist(), ["uma-m-omat-turbo-force-only", "mace-mp-0-compile"])
+        self.assertEqual(selected["RDF Error [%]"].tolist(), [22., 20.])
 
     def test_single_model_is_drawn_once_and_valid_full_error_is_legend_only(self):
         self.model("mace-mp-0-compile", 20.)

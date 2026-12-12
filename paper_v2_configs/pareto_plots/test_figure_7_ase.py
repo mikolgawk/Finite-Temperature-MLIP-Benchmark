@@ -72,7 +72,7 @@ class Figure7ASETests(unittest.TestCase):
                 pressure_mode="md_accelerated",
             )
 
-    def test_native_ase_aliases_join_all_metrics_and_preserve_execution_variants(self):
+    def test_native_ase_aliases_keep_turbo_and_exclude_ordinary_uma_compile(self):
         self.add_run(model="orb-v2-force-only-ase", seconds=0.001)
         self.add_run(model="uma-s-omat-compile-force-only-ase", seconds=0.002)
         self.add_run(model="uma-s-omat-turbo-force-only-ase", seconds=0.003)
@@ -80,9 +80,9 @@ class Figure7ASETests(unittest.TestCase):
             ASE, ["orb-v2-stress-ase", "uma-s-omat-compile", "uma-s-omat-turbo"], [30, 20, 10]
         )
         frame = self.merge(ASE, metrics).set_index("model")
-        self.assertEqual(set(frame.index), {"orb-v2", "uma-s-omat-compile", "uma-s-omat-turbo"})
+        self.assertEqual(set(frame.index), {"orb-v2", "uma-s-omat-turbo"})
         for model, expected_ms, expected_error in (
-            ("orb-v2", 1, 30), ("uma-s-omat-compile", 2, 20), ("uma-s-omat-turbo", 3, 10)
+            ("orb-v2", 1, 30), ("uma-s-omat-turbo", 3, 10)
         ):
             self.assertEqual(frame.loc[model, "mean_time_per_step_ms"], expected_ms)
             self.assertEqual(frame.loc[model, "Combined Error [%]"], expected_error)
@@ -111,6 +111,19 @@ class Figure7ASETests(unittest.TestCase):
         self.assertEqual(frame.model.tolist(), ["orb-v2"])
         self.assertEqual(frame.mean_time_per_step_ms.tolist(), [1.0])
         self.assertTrue(np.isfinite(frame.mean_time_per_step_ms).all())
+
+    def test_accelerated_loaders_ignore_stale_ordinary_uma_metrics(self):
+        models = ["orb-v2", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo"]
+        for source in (TORCHSIM, ASE):
+            with self.subTest(source=source):
+                for model in models:
+                    suffix = "-force-only-ase" if source == ASE else "-force-only"
+                    self.add_run(source, model + suffix)
+                metrics = self.write_metrics(source, models, [30, 5, 5, 20])
+                frame = self.merge(source, metrics)
+                self.assertEqual(set(frame.model), {"orb-v2", "uma-s-omat-turbo"})
+                self.assertEqual(frame.loc[frame.model.eq("uma-s-omat-turbo"),
+                                           "Combined Error [%]"].tolist(), [20])
 
     def test_timing_means_weight_systems_equally_and_allow_explicit_crystals(self):
         self.add_run(seconds=0.001, n_steps=10, elapsed_seconds=0.01)

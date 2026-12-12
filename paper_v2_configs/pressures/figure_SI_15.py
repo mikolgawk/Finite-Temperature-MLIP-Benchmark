@@ -27,6 +27,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models, include_paper_model
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
 from md_success import registered_md_failure_reason
@@ -64,13 +65,13 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(key)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object | None = None) -> str:
+    return display_model_name(model, source)
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
 
 TIER_COLORS = {
     "Tier 1": palette[2],
@@ -140,6 +141,8 @@ def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool =
         if csv_path.stat().st_size == 0:
             continue  # Empty files mark failed or interrupted runs.
         model_name = csv_path.stem.removeprefix("md_timing_")
+        if not include_paper_model(model_name, source=timings_dir):
+            continue
         try:
             df = pd.read_csv(csv_path)
             if df.empty:
@@ -195,6 +198,8 @@ def load_and_merge(
     merged = merged.dropna(subset=["mean_time_ms_per_step", pressure_error_col]).copy()
     merged = merged.rename(columns={pressure_error_col: "pressure_error"})
 
+    merged = filter_paper_models(merged, source=timings_dir)
+    merged["source"] = str(timings_dir)
     if dataset_label is not None:
         merged["dataset"] = dataset_label
 
@@ -264,6 +269,8 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
         dataset_df = all_df[all_df["dataset"] == dataset_name]
         pareto_df = dataset_df[is_pareto_optimal(dataset_df)]
         pareto_df = pareto_df.sort_values("mean_time_ms_per_step")
+        if len(datasets) > 1:
+            ax.set_title(dataset_name)
 
         for tier_name in ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Other"]:
             tier_df = dataset_df[dataset_df["tier"] == tier_name]
@@ -303,7 +310,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
         for _, row in dataset_df.iterrows():
             offset, horizontal, vertical = inward_label_offset(ax, float(row["mean_time_ms_per_step"]))
             label = ax.annotate(
-                display_name(row["model"]),
+                display_name(row["model"], row.get("source", dataset_name)),
                 (row["mean_time_ms_per_step"], row["pressure_error"]),
                 xytext=offset,
                 textcoords="offset points",

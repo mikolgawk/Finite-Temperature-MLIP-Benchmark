@@ -50,7 +50,8 @@ if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
 from md_success import torchsim_md_succeeded
-from metric_sources import cohort_timing_files
+from metric_sources import cohort_timing_files, source_from_path
+from paper_models import filter_paper_models, include_paper_model
 from system_filters import add_molecular_crystal_option, include_system, filter_pressure_systems
 from correlation_labels import inward_label_offset, position_model_labels
 
@@ -94,14 +95,14 @@ def metric_model_key(name: str) -> str:
 	return normalize_display_key(name)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object = None) -> str:
+    return display_model_name(model, source=source)
 
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5M", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5M", "grace-oam", "eSEN-30M-OAM", "nequip", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript", "eq-v2-M-omat"]
+TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo", "orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript"]
 
 
 TIER_COLORS = {
@@ -329,6 +330,8 @@ def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool =
 			if not torchsim_md_succeeded(trajectory):
 				continue
 			model_name = metric_model_key(csv_path.stem.removeprefix("md_timing_"))
+			if not include_paper_model(model_name, source_from_path(timings_dir)):
+				continue
 			try:
 				df = pd.read_csv(csv_path)
 				if len(df) != 1:
@@ -574,7 +577,7 @@ def load_and_merge(
 	):
 		missing_models = set(timings_df["model"]) - available_models
 		if missing_models:
-			names = ", ".join(display_name(model) for model in sorted(missing_models))
+			names = ", ".join(display_name(model, dataset_label) for model in sorted(missing_models))
 			print(f"[INFO] Excluding timed models without {metric} metrics ({dataset_label}): {names}")
 
 	merged = pd.merge(
@@ -622,10 +625,11 @@ def load_and_merge(
 	merged["Combined Error [%]"] = compute_combined_error(merged)
 	if dataset_label is not None:
 		merged["dataset"] = dataset_label
+	merged = filter_paper_models(merged, dataset_label or source_from_path(timings_dir))
 
 	for _, row in merged.iterrows():
 		print(
-			f"{display_name(str(row['model']))}: "
+			f"{display_name(str(row['model']), dataset_label)}: "
 			f"RDF Similarity = {row['RDF Similarity [%]']:.2f}%, "
 			f"RDF Error = {row['RDF Error [%]']:.2f}%, "
 				f"VDOS Error = {row['VDOS Error [%]']:.2f}%, "
@@ -788,7 +792,7 @@ def plot_pareto(
 		for xi, yi, model_name in zip(x_vals, y_vals, dataset_df["model"].values):
 			offset, horizontal, vertical = inward_label_offset(ax, float(xi))
 			label = ax.annotate(
-				display_name(str(model_name)),
+				display_name(str(model_name), dataset_name),
 				xy=(xi, yi),
 				xytext=offset,
 				textcoords="offset points",

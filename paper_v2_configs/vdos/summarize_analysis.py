@@ -18,6 +18,7 @@ import pandas as pd
 
 import figure_5 as panels
 import figure_6 as correlations
+from pareto_plots._figure_data import SI18_EXCLUDED_MODELS
 
 
 HERE = Path(__file__).resolve().parent
@@ -44,6 +45,9 @@ def ase_comparison_report(results: Path) -> list[str]:
     comparison = results / "torchsim_vs_ase_accelerated/figure_SI_18_metrics.csv"
     if comparison.is_file():
         metrics = pd.read_csv(comparison)
+        metrics = pd.concat([panels.filter_paper_models(frame, source=cohort)
+                             for cohort, frame in metrics.groupby("dataset", sort=False)],
+                            ignore_index=True)
         lines += ["Figure SI18 uses refined VDOS for both runners, with the existing "
                   "runner-specific RDF, pressure and timing inputs. Each runner has an "
                   "independent Pareto frontier.", "",
@@ -52,11 +56,22 @@ def ase_comparison_report(results: Path) -> list[str]:
         for runner, frame in metrics.groupby("dataset", sort=True):
             lines.append(f"| {runner} | {len(frame)} | {frame.is_pareto.sum()} |")
         included = metrics.loc[metrics.dataset.eq(source), "model"].map(panels.normalize_model_name)
-        absent = sorted(set(pairs.model.map(panels.normalize_model_name)) - set(included))
+        eligible_pairs = panels.filter_paper_models(pairs, source=source)
+        available = set(eligible_pairs.model.map(panels.normalize_model_name))
+        excluded = {panels.normalize_model_name(model)
+                    for model in SI18_EXCLUDED_MODELS.get(source, ())}
+        requested_exclusions = sorted(available & excluded)
+        if requested_exclusions:
+            lines += ["", "ASE configurations excluded from Figure SI18 by the requested "
+                      "runner-comparison selection: "
+                      + ", ".join(panels.display_name(model, source)
+                                  for model in requested_exclusions)
+                      + ". These use the turbo preset; their trajectories and raw metrics are retained."]
+        absent = sorted(available - excluded - set(included))
         if absent:
             lines += ["", "ASE configurations without a full set of RDF, pressure and timing "
                       "inputs are excluded from the combined plot: "
-                      + ", ".join(panels.display_name(model) for model in absent) + "."]
+                      + ", ".join(panels.display_name(model, source) for model in absent) + "."]
         lines += ["", "The TorchSim cohort retains its documented eager EQ/eSEN and "
                   "ASE-eager CHGNet substitutions. Missing native ASE metric inputs "
                   "are not replaced with TorchSim values. The separate plotting command "
@@ -91,6 +106,10 @@ def sensitivity_report(results: Path) -> list[str]:
         "mass_2ps_min4_pad8": "Default with eightfold FFT padding",
     }
     lines = [
+        "These are historical diagnostics over all computed configurations, including "
+        "ordinary compiled UMA runs retained in the raw results. Their model counts, "
+        "rankings, frontiers and correlations do not describe the current paper cohort, "
+        "which selects UMA turbo only for accelerated results.", "",
         f"The full {', '.join(summary['sources'])} cohort was scored under all six "
         f"settings: {summary['models']} model configurations, {summary['systems']} systems "
         f"and {summary['pairs_per_configuration']} pairs per setting, including "
@@ -175,7 +194,11 @@ def main() -> None:
         "and fourfold FFT padding. Reference and MLIP velocities share the "
         "same unwrapping and central-difference preprocessing. The displayed "
         "spectra are the spectra used for scoring.", "",
-        "## Coverage and model errors", "",
+        "## Coverage and model errors for all computed configurations", "",
+        "This diagnostic comparison retains all raw configurations, including ordinary "
+        "compiled UMA. Paper figures and the tier/correlation/frontier summaries below "
+        "select only UMA turbo for accelerated sources; eager UMA remains available "
+        "in eager comparisons.", "",
         "| Cohort | Models/configurations | Systems | Pairs | Failure penalties | Legacy median | First corrected periodogram median | Refined median |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
@@ -192,13 +215,13 @@ def main() -> None:
         "", "Model/system coverage, physical source mappings and failure "
         "classification are unchanged. Failed pairs retain 100% error. "
         "Molecular crystals remain excluded; hydrogen and Pt/H2O remain in VDOS.", "",
-        "## Refined tier medians", "",
+        "## Refined tier medians for the selected paper cohort", "",
         "| Cohort | Tier 1 | Tier 2 | Tier 3 | Tier 4 |", "|---|---:|---:|---:|---:|",
     ]
     coefficient_rows = {}
     for source in SOURCES:
         directory = results / source
-        means = pd.read_csv(directory / MODEL_FILE)
+        means = panels.filter_paper_models(pd.read_csv(directory / MODEL_FILE), source=source)
         means["key"] = means.model.map(panels.normalize_model_name)
         medians = [means.loc[means.key.isin([panels.normalize_model_name(m) for m in models]),
                              "vdos_error_percent"].median()
@@ -222,7 +245,7 @@ def main() -> None:
         (directory / "figure_6_outlier_labels.json").write_text(
             json.dumps(correlations.outlier_label_summary(joined, 2.5, None), indent=2) + "\n"
         )
-        pairs = pd.read_csv(directory / PAIR_FILE)
+        pairs = panels.filter_paper_models(pd.read_csv(directory / PAIR_FILE), source=source)
         resolution_columns = ["system", "timestep_fs", "segment_duration_fs", "n_segments",
                               "resolution_cm-1", "hann_noise_equivalent_bandwidth_cm-1",
                               "n_fft", "bin_spacing_cm-1"]
@@ -240,9 +263,11 @@ def main() -> None:
               "SI11/SI12 and combined Pareto figures use failure-penalized benchmark means.", "",
               "## Combined Pareto frontier", ""]
     for source in SOURCES:
-        frontier = pd.read_csv(results / source / "figure_7_frontier.csv")
+        frontier = panels.filter_paper_models(
+            pd.read_csv(results / source / "figure_7_frontier.csv"), source=source,
+        )
         lines.append(f"- {source.removeprefix('mlip-trajs-torchsim-')} ({len(frontier)} configurations): "
-                     + ", ".join(panels.display_name(model) for model in frontier.model) + ".")
+                     + ", ".join(panels.display_name(model, source) for model in frontier.model) + ".")
     lines += ase_comparison_report(results)
     resolution = pd.read_csv(results / SOURCES[1] / "spectral_resolution.csv")
     lines += ["", "## Actual accelerated spectral resolution", "",
@@ -273,8 +298,11 @@ def main() -> None:
               "estimator, bandwidth and mass convention changed. Close rankings and membership "
               "of the combined Pareto frontier should be assessed under those choices before "
               "revising claims in the paper.", "",
-              "No MD integrations or model inference were rerun. The original vdos directory "
-              "is retained for comparison. See README.md and methods_vdos.tex for methods.", ""]
+              "The analysis reuses the original MD runs. CuZrAl uses the first 1,418 reference "
+              "frames (0–1417) and the same number of frames from each successful model trajectory. "
+              "Single-point energy and force errors are recomputed on these reference configurations. "
+              "The vdos_legacy directory contains the original comparison. See README.md and "
+              "methods_vdos.tex for methods.", ""]
     args.output_file.write_text("\n".join(lines))
     print(f"Saved {args.output_file}")
 

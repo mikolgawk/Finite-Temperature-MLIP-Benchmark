@@ -67,6 +67,7 @@ from scipy import signal
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR.parent / "data"
 RESULTS_DIR = SCRIPT_DIR / "results"
+BENCHMARK_METADATA = DATA_DIR / "ref-trajs" / "md_metadata.json"
 
 SOURCES = (
     "mlip-trajs-ase",
@@ -129,13 +130,25 @@ BY_TYPE_OUTPUT = "vdos_similarity_scores_by_system_type_same_simulation_length.c
 SPECTRA_DIR = "vdos_same_simulation_length_saved"
 
 
-def load_metadata(path: Path) -> dict[str, dict]:
+def load_metadata(path: Path, *, reference_dir: Path | None = None) -> dict[str, dict]:
     if not path.is_file():
         raise FileNotFoundError(f"Reference MD metadata not found: {path}")
     with path.open() as handle:
         metadata = json.load(handle)
     if not isinstance(metadata, dict):
         raise ValueError(f"Expected a JSON object in {path}")
+    # Older metadata omits the audit. Inherit a cutoff only for the exact
+    # released trajectory, since users can supply their own MD under this name.
+    if path.resolve() != BENCHMARK_METADATA.resolve() and BENCHMARK_METADATA.is_file():
+        with BENCHMARK_METADATA.open() as handle:
+            benchmark = json.load(handle)
+        for system, original in benchmark.items():
+            entry = metadata.get(system)
+            if not original.get("vdos_reference_sha256") or entry is None or "vdos_contiguous_prefix_frames" in entry:
+                continue
+            trajectory = (reference_dir or path.parent) / system / "traj.extxyz"
+            if trajectory.is_file() and _file_digest(trajectory) == original["vdos_reference_sha256"]:
+                entry["vdos_contiguous_prefix_frames"] = original["vdos_contiguous_prefix_frames"]
     return metadata
 
 
@@ -237,10 +250,15 @@ def unwrap_positions(
     return unwrapped
 
 
-def load_reference_positions(path: Path) -> np.ndarray:
+def load_reference_positions(path: Path, *, contiguous_prefix_frames: int | None = None) -> np.ndarray:
+    """Unwrap the selected continuous prefix before reconstructing velocities."""
+    if contiguous_prefix_frames is not None and (
+        type(contiguous_prefix_frames) is not int or contiguous_prefix_frames < 5
+    ):
+        raise ValueError("vdos_contiguous_prefix_frames must be an integer of at least five")
     positions, cells, pbcs = [], [], []
     numbers = None
-    for atoms in iread(path, index=":"):
+    for atoms in iread(path, index=slice(None, contiguous_prefix_frames)):
         current_numbers = atoms.get_atomic_numbers()
         if numbers is None:
             numbers = current_numbers.copy()
@@ -251,8 +269,12 @@ def load_reference_positions(path: Path) -> np.ndarray:
         pbcs.append(np.asarray(atoms.pbc, dtype=bool))
     if not positions:
         raise ValueError("trajectory contains no frames")
+    if contiguous_prefix_frames is not None and len(positions) != contiguous_prefix_frames:
+        raise ValueError(f"requested {contiguous_prefix_frames} reference frames but found {len(positions)}")
     cells_array, pbc_array = np.stack(cells), np.stack(pbcs)
     _record_geometry_provenance(path, cells_array, pbc_array)
+    if contiguous_prefix_frames is not None:
+        _TRAJECTORY_PROVENANCE[str(path.resolve())]["vdos_contiguous_prefix_frames"] = contiguous_prefix_frames
     _TRAJECTORY_ATOMIC_NUMBERS[str(path.resolve())] = numbers
     return unwrap_positions(np.stack(positions), cells_array, pbc_array)
 
@@ -939,7 +961,8 @@ def process_source(
             continue
         try:
             timestep_fs = float(metadata[system]["timestep"])
-            reference_positions = load_reference_positions(ref_path)
+            prefix_frames = metadata[system].get("vdos_contiguous_prefix_frames")
+            reference_positions = load_reference_positions(ref_path, contiguous_prefix_frames=prefix_frames)
             reference_numbers = load_reference_atomic_numbers(ref_path)
             masses = standard_atomic_masses(reference_numbers)
         except Exception as exc:
@@ -948,10 +971,11 @@ def process_source(
             rows.extend(penalty_row(model, system, reason) for model in eligible_models)
             continue
 
-        n_ref = len(reference_positions)
-        print(f"  Reference frames={n_ref}, timestep={timestep_fs:g} fs")
+        n_available = len(reference_positions)
+        n_ref = metadata[system].get("n_frames", n_available) if prefix_frames is not None else n_available
+        print(f"  Reference frames for VDOS={n_available}/{n_ref}, timestep={timestep_fs:g} fs")
         def reference_spectrum(n_frames: int, model: str | None) -> tuple[np.ndarray, np.ndarray]:
-            if n_frames == n_ref:
+            if n_frames == n_available:
                 output = spectra_dir / "reference" / f"{system}.csv"
             else:
                 assert model is not None
@@ -993,7 +1017,7 @@ def process_source(
                 n_mlip = h5_frame_count(
                     mlip_path,
                 )
-                n_matched = min(n_ref, n_mlip)
+                n_matched = min(n_available, n_mlip)
                 if n_matched < 5:
                     raise ValueError("fewer than five common position frames")
                 print(
@@ -1059,7 +1083,7 @@ def process_source(
                     "vdos_similarity_percent": similarity,
                     "reference_spectrum": str(
                         spectra_dir
-                        / ("reference" if n_matched == n_ref else f"reference_matched/{model}")
+                        / ("reference" if n_matched == n_available else f"reference_matched/{model}")
                         / f"{system}.csv"
                     ),
                     "mlip_spectrum": str(mlip_output),
@@ -1088,7 +1112,7 @@ def main() -> None:
     data_dir = args.data_dir.resolve()
     reference_dir = data_dir / "ref-trajs"
     metadata_path = args.metadata.resolve() if args.metadata else reference_dir / "md_metadata.json"
-    metadata = load_metadata(metadata_path)
+    metadata = load_metadata(metadata_path, reference_dir=reference_dir)
     for source in dict.fromkeys(args.sources or SOURCES):
         process_source(
             args,

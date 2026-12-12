@@ -28,6 +28,7 @@ if str(PAPER_V2_CONFIG_DIR) not in sys.path:
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
 from md_success import registered_md_failure_reason
 from metric_sources import cohort_timing_files, source_from_path
+from paper_models import filter_paper_models, include_paper_model
 from system_filters import add_molecular_crystal_option, include_system
 
 
@@ -64,8 +65,8 @@ def normalize_name(value: object) -> str:
 	return str(value).strip().lower()
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object = None) -> str:
+    return display_model_name(model, source=source)
 
 
 def read_timing_files(
@@ -83,6 +84,9 @@ def read_timing_files(
 	skipped: list[str] = []
 
 	for csv_path in paths:
+		model = normalize_name(csv_path.stem.removeprefix("md_timing_"))
+		if not include_paper_model(model, source_from_path(timings_dir)):
+			continue
 		if not include_system(csv_path.parent.name, include_molecular_crystals):
 			continue
 		reason = registered_md_failure_reason(csv_path)
@@ -144,7 +148,7 @@ def read_timing_files(
 		rows.append(
 			{
 				"model": filename_model,
-				"model_display": display_name(filename_model),
+				"model_display": display_name(filename_model, csv_path),
 				"timing_mode": timing_mode,
 				"system": csv_system,
 				"temperature_K": pd.to_numeric(row.get("temperature_K"), errors="coerce"),
@@ -166,7 +170,7 @@ def read_timing_files(
 
 def select_accelerated_timings(observations: pd.DataFrame) -> pd.DataFrame:
 	"""Use compiled cuEquivariance timings, rather than cuEq-only, for MACE."""
-	selected = observations.copy()
+	selected = filter_paper_models(observations, "mlip-trajs-torchsim-accelerated")
 	models = selected["model"].astype(str)
 	engines = selected["engine"].astype(str).str.lower()
 	is_mace = models.str.startswith("mace-")
@@ -179,15 +183,12 @@ def select_accelerated_timings(observations: pd.DataFrame) -> pd.DataFrame:
 	selected.loc[compiled_mace_rows, "model"] = selected.loc[
 		compiled_mace_rows, "model"
 	].str.removesuffix("-compile")
-	selected.loc[compiled_mace_rows, "model_display"] = (
-		selected.loc[compiled_mace_rows, "model"].map(display_name)
-	)
 	selected.loc[compiled_mace_rows, "timing_mode"] = "Compile"
 
-	accelerated_rows = ~compiled_mace_rows
-	selected.loc[accelerated_rows, "model_display"] = selected.loc[
-		accelerated_rows, "model"
-	].map(display_name)
+	selected["model_display"] = [
+		display_name(row["model"], row.get("source_file", DEFAULT_ACCELERATED_TIMINGS_DIR))
+		for row in selected.to_dict("records")
+	]
 	return selected
 
 

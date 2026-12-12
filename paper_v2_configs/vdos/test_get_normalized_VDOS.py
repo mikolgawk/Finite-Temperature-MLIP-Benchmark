@@ -3,12 +3,14 @@
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import h5py
 import numpy as np
+import pandas as pd
 from ase import Atoms
 from ase.io import write
 
@@ -245,6 +247,71 @@ class PeriodicReconstructionTest(unittest.TestCase):
                 handle["data/atomic_numbers"] = [[1, 8], [8, 1]]
             with self.assertRaisesRegex(ValueError, "identities/order change"):
                 vdos.load_mlip_atomic_numbers(path)
+
+
+class ContinuousReferenceTest(unittest.TestCase):
+    def test_prefix_trims_both_inputs_and_replaces_full_record_spectra(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, system, model = "mlip-trajs-torchsim-eager", "alloy", "model"
+            ref_path = root / "ref-trajs" / system / "traj.extxyz"
+            mlip_path = root / source / system / "nvt_model.h5"
+            ref_path.parent.mkdir(parents=True)
+            mlip_path.parent.mkdir(parents=True)
+            samples = oscillating_positions(96).round(8)
+            reference = samples.copy()
+            reference[48:] += 2.0
+            write(ref_path, [Atoms("H2", positions=x) for x in reference])
+            with h5py.File(mlip_path, "w") as handle:
+                handle["data/positions"] = samples
+                handle["data/cell"] = np.eye(3)
+                handle["data/pbc"] = [False] * 3
+                handle["data/atomic_numbers"] = [1, 1]
+            argv = ["vdos", "--data-dir", str(root), "--results-dir", str(root / "scores"), "--source", source]
+            metadata = {system: {"timestep": 1, "n_frames": len(reference)}}
+            scores = root / "scores" / source / vdos.PAIR_OUTPUT
+            with (
+                patch.object(sys, "argv", argv),
+                patch.object(vdos, "discover_mlip_trajectories", return_value={system: {model: mlip_path}}),
+                patch.object(vdos, "torchsim_md_succeeded", return_value=True),
+            ):
+                meta_path = root / "ref-trajs/md_metadata.json"
+                meta_path.write_text(json.dumps(metadata))
+                vdos.main()
+                self.assertGreater(pd.read_csv(scores).iloc[0].vdos_error_percent, 1)
+                metadata[system]["vdos_contiguous_prefix_frames"] = 48
+                meta_path.write_text(json.dumps(metadata))
+                vdos.main()
+            row = pd.read_csv(scores).iloc[0]
+            self.assertEqual((row.reference_frames, row.mlip_frames, row.matched_frames), (96, 96, 48))
+            self.assertLess(row.vdos_error_percent, 1e-10)
+            for spectrum in (row.reference_spectrum, row.mlip_spectrum):
+                signature = json.loads(Path(spectrum + ".json").read_text())["signature"]
+                self.assertEqual((signature["input_frames"], signature["velocity_frames"]), (48, 46))
+            self.assertEqual(vdos.trajectory_identity(ref_path)["vdos_contiguous_prefix_frames"], 48)
+
+    def test_older_release_metadata_inherits_audited_cuzral_prefix(self):
+        system = "bulkCuZrAl_1500K_A.Wadowski-J.Schmidt_VASP"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            reference_dir = root / "data" / "ref-trajs"
+            trajectory = reference_dir / system / "traj.extxyz"
+            trajectory.parent.mkdir(parents=True)
+            trajectory.write_bytes(b"archived trajectory")
+            original = vdos.load_metadata(vdos.BENCHMARK_METADATA)[system].copy()
+            original["vdos_reference_sha256"] = vdos._file_digest(trajectory)
+            canonical = root / "canonical.json"
+            canonical.write_text(json.dumps({system: original}))
+            external = root / "external.json"
+            external.write_text(json.dumps({system: {"n_frames": 2718, "timestep": 1}}))
+            with patch.object(vdos, "BENCHMARK_METADATA", canonical):
+                entry = vdos.load_metadata(external, reference_dir=reference_dir)[system]
+                self.assertEqual(entry["vdos_contiguous_prefix_frames"], 1418)
+                trajectory.write_bytes(b"new continuous trajectory with the same frame count")
+                entry = vdos.load_metadata(external, reference_dir=reference_dir)[system]
+                self.assertNotIn("vdos_contiguous_prefix_frames", entry)
+                canonical.unlink()
+                self.assertEqual(vdos.load_metadata(external)[system], entry)
 
 
 class ValidatedCacheTest(unittest.TestCase):

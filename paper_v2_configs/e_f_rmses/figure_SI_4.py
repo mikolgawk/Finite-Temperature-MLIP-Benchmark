@@ -8,7 +8,7 @@ import sys
 PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
-from model_display_names import MODEL_DISPLAY_NAMES
+from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
 
 FONT_SIZE = 8
 
@@ -50,6 +50,11 @@ from _plot_inputs import filter_si3_systems, plot_args, read_metric_csv
 from _plot_style import space_tier_labels
 results_dir, plots_dir = plot_args()
 all_data = read_metric_csv(results_dir / 'rmse_per_system.csv')
+# Preserve raw execution tags for labels while keeping model grouping unchanged.
+plot_model_labels = {
+    normalize_calculator_name(name): display_model_name(name, source=results_dir)
+    for name in all_data['calculator'].unique()
+}
 all_data['calculator'] = all_data['calculator'].map(normalize_calculator_name)
 
 if 'system' not in all_data.columns:
@@ -84,8 +89,8 @@ fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06)
 
 tier_1 = [normalize_calculator_name(model) for model in ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]]
 tier_2 = [normalize_calculator_name(model) for model in ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]]
-tier_3 = [normalize_calculator_name(model) for model in ["mattersim-v1-5M", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]]
-tier_4 = [normalize_calculator_name(model) for model in ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]]
+tier_3 = [normalize_calculator_name(model) for model in ["mattersim-v1-5M", "grace-oam", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript"]]
+tier_4 = [normalize_calculator_name(model) for model in ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]]
 
 
 
@@ -202,7 +207,7 @@ axes[0].set_xlabel('Model')
 axes[0].set_ylabel('Energy RMSE [eV/atom]')
 # axes[0].set_title('Energy RMSE by Model (Grouped by Tier)', fontsize=13, fontweight='bold')
 axes[0].set_xticks(energy_x_pos)
-axes[0].set_xticklabels(energy_models, rotation=45, ha='right', fontsize=FONT_SIZE)
+axes[0].set_xticklabels([plot_model_labels[name] for name in energy_models], rotation=45, ha='right', fontsize=FONT_SIZE)
 axes[0].set_xlim(-0.5, energy_axis_size - 0.5)
 axes[0].grid(axis='y')
 energy_ymax = float(energy_df['energy_rmse'].max())
@@ -281,7 +286,7 @@ axes[1].set_xlabel('Model')
 axes[1].set_ylabel('Force RMSE [eV/Å]')
 # axes[1].set_title('Force RMSE by Model (Grouped by Tier)', fontsize=13, fontweight='bold')
 axes[1].set_xticks(force_x_pos)
-axes[1].set_xticklabels(force_models, rotation=45, ha='right', fontsize=FONT_SIZE)
+axes[1].set_xticklabels([plot_model_labels[name] for name in force_models], rotation=45, ha='right', fontsize=FONT_SIZE)
 axes[1].set_xlim(-0.5, force_axis_size - 0.5)
 axes[1].grid(axis='y')
 force_ymax = float(force_df['force_rmse'].max())

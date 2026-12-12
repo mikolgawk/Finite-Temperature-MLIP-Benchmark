@@ -34,6 +34,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models, include_paper_model
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
 from md_success import registered_md_failure_reason
@@ -72,8 +73,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(key)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: str | Path | None = None) -> str:
+    return display_model_name(model, source=source)
 
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
@@ -81,19 +82,19 @@ TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
 TIER_3 = [
     "mattersim-v1-5m",
     "grace-oam",
-    "orb-v3-omat",
-    "orb-v3-direct-omat",
     "esen-30m-oam",
     "nequip",
     "eq-v2-m-omat",
     "pet-oam-xl",
-    "pet-omat-xl",
     "grace-oam-compiled",
     "mattersim-v1-5m-compile",
     "pet-oam-xl-torchscript",
-    "pet-omat-xl-torchscript",
 ]
 TIER_4 = [
+    "orb-v3-omat",
+    "orb-v3-direct-omat",
+    "pet-omat-xl",
+    "pet-omat-xl-torchscript",
     "mace-mh-omat",
     "mace-mh-omat-compile",
     "uma-s-omat",
@@ -149,6 +150,8 @@ def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool =
             if registered_md_failure_reason(csv_path):
                 continue
             model_name = normalize_model_name(csv_path.stem.removeprefix("md_timing_"))
+            if not include_paper_model(model_name, source=timings_dir):
+                continue
             try:
                 df = pd.read_csv(csv_path)
                 sps = float(df["seconds_per_step"].iloc[0])
@@ -260,6 +263,7 @@ def load_and_merge(timings_dir: Path, vdos_file: Path, include_molecular_crystal
     merged["VDOS Error [%]"] = pd.to_numeric(merged["VDOS Error [%]"], errors="coerce")
     merged = merged.dropna(subset=["mean_time_per_step_ms", "VDOS Error [%]"]).copy()
 
+    merged = filter_paper_models(merged, source=timings_dir)
     if merged.empty:
         raise ValueError("No overlapping models between timings and VDOS scores files.")
 
@@ -306,7 +310,9 @@ def model_tier(model_name: str) -> str:
     return "Other"
 
 
-def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
+def plot_pareto(
+    df: pd.DataFrame, output_file: Path, source: str | Path | None = None
+) -> None:
     pareto_mask = is_pareto_optimal(df)
 
     all_df = df.copy()
@@ -360,7 +366,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path) -> None:
     for xi, yi, model in zip(x_vals, y_vals, all_df["model"]):
         offset, horizontal, vertical = inward_label_offset(ax, float(xi))
         label = ax.annotate(
-            display_name(str(model)),
+            display_name(str(model), source),
             xy=(xi, yi),
             xytext=offset,
             textcoords="offset points",
@@ -418,7 +424,7 @@ def main() -> None:
         args.vdos_scores_file or default_vdos,
         args.include_molecular_crystals,
     )
-    plot_pareto(merged, args.output_file)
+    plot_pareto(merged, args.output_file, source=args.source)
 
 
 if __name__ == "__main__":

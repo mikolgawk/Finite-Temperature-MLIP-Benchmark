@@ -52,8 +52,9 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models
 from matbench_scores import matbench_model_key
-from correlation_labels import inward_label_offset, position_model_labels
+from correlation_labels import inward_label_offset
 from md_success import torchsim_md_succeeded
 from metric_sources import cohort_trajectory_path
 from system_filters import filter_pressure_systems, is_metal_water_interface, is_molecular_crystal
@@ -198,8 +199,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(key)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: str | Path | None = None) -> str:
+    return display_model_name(model, source=source)
 
 
 EXCLUDED_MODELS = {"pet-mad"}
@@ -209,19 +210,19 @@ TIER_2_MODELS = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
 TIER_3_MODELS = [
     "mattersim-v1-5m",
     "grace-oam",
-    "orb-v3-omat",
-    "orb-v3-direct-omat",
     "esen-30m-oam",
     "nequip",
     "eq-v2-m-omat",
     "pet-oam-xl",
-    "pet-omat-xl",
     "grace-oam-compiled",
     "mattersim-v1-5m-compile",
     "pet-oam-xl-torchscript",
-    "pet-omat-xl-torchscript",
 ]
 TIER_4_MODELS = [
+    "orb-v3-omat",
+    "orb-v3-direct-omat",
+    "pet-omat-xl",
+    "pet-omat-xl-torchscript",
     "mace-mh-omat",
     "mace-mh-omat-compile",
     "uma-s-omat",
@@ -740,6 +741,7 @@ def load_joined_data(
         if col in joined.columns:
             joined[col] = pd.to_numeric(joined[col], errors="coerce")
 
+    joined = filter_paper_models(joined, source=args.source, model_column="calculator")
     excluded_models_lower = {model.lower() for model in EXCLUDED_MODELS}
     joined = joined[
         ~joined["calculator"].str.lower().isin(excluded_models_lower)
@@ -971,8 +973,11 @@ def position_dense_model_labels(fig: plt.Figure, axes: np.ndarray) -> None:
                 for dx in (3, 6, 9, 12, 18, 24)
                 for dy in range(-24, 25, 3)
             ]
-            choices.extend(((0, dy), "center", "bottom" if dy > 0 else "top")
-                           for dy in range(-24, 25, 3) if dy)
+            choices.extend(
+                ((dx, dy), "center", "bottom" if dy > 0 else "top")
+                for dx in range(-48, 49, 6)
+                for dy in range(-24, 25, 3) if dy
+            )
             accepted, accepted_boxes, distances = [], [], []
             point = ax.transData.transform(text.xy)
             for offset, horizontal, vertical in choices:
@@ -1036,6 +1041,7 @@ def plot_single_error_figure(
     tier_colors: dict[str, tuple[float, float, float]],
     exclude_hydrogen_force_rmse: bool = False,
     exclude_pt_water: bool = False,
+    source: str | Path | None = None,
 ) -> None:
     x_metrics = [
         ("force_rmse", force_rmse_axis_label(exclude_hydrogen_force_rmse, exclude_pt_water)),
@@ -1086,8 +1092,12 @@ def plot_single_error_figure(
             xytext, horizontal_alignment, vertical_alignment = inward_label_offset(
                 ax, xi
             )
+            label = display_name(str(model), source)
+            identity, separator, execution = label.rpartition(" (")
+            if separator and len(label) > 28:
+                label = f"{identity}\n({execution}"
             txt = ax.annotate(
-                display_name(str(model)),
+                label,
                 xy=(xi, yi),
                 xytext=xytext,
                 textcoords="offset points",
@@ -1132,10 +1142,10 @@ def plot_single_error_figure(
     add_tier_legend(fig, tier_colors)
     output_path = Path(output_file)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    label_options = {"max_offset_points": 24, "max_distance_points": 24}
-    position_model_labels(fig, axes.ravel(), **label_options)
-    fig.tight_layout(rect=[0, 0, 1, 0.90])
-    position_model_labels(fig, axes.ravel(), **label_options)
+    # Execution labels can extend beyond their initial axes. Fixed margins
+    # prevent tight_layout from shrinking the three panels around those
+    # temporary text positions before the bounded label search runs.
+    fig.subplots_adjust(left=0.08, right=0.985, bottom=0.11, top=0.87, wspace=0.12)
     # Every metric can contain coincident UMA/PET/GRACE points. Use the same
     # deterministic bounded search for all three rows, rather than leaving
     # the pressure/VDOS rows with greedy labels trapped in a dense cluster.
@@ -1168,6 +1178,7 @@ def main() -> None:
         tier_colors=tier_colors,
         exclude_hydrogen_force_rmse=args.exclude_hydrogen_force_rmse,
         exclude_pt_water=args.exclude_pt_water,
+        source=args.source,
     )
     plot_single_error_figure(
         df=df,
@@ -1177,6 +1188,7 @@ def main() -> None:
         tier_colors=tier_colors,
         exclude_hydrogen_force_rmse=args.exclude_hydrogen_force_rmse,
         exclude_pt_water=args.exclude_pt_water,
+        source=args.source,
     )
     plot_single_error_figure(
         df=df,
@@ -1186,6 +1198,7 @@ def main() -> None:
         tier_colors=tier_colors,
         exclude_hydrogen_force_rmse=args.exclude_hydrogen_force_rmse,
         exclude_pt_water=args.exclude_pt_water,
+        source=args.source,
     )
 
 

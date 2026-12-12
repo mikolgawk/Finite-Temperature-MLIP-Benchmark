@@ -32,7 +32,8 @@ HERE = Path(__file__).resolve().parent
 CONFIG_DIR = HERE.parent
 sys.path.insert(0, str(CONFIG_DIR))
 from md_success import load_failed_md_runs, registered_md_failure_reason
-from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, model_execution_label, normalize_display_key
+from paper_models import include_paper_model
 from system_filters import add_molecular_crystal_option, include_system
 
 TORCHSIM_SOURCE = "mlip-trajs-torchsim-accelerated"
@@ -76,6 +77,8 @@ def load_native_timings(
         if not include_system(system, include_molecular_crystals):
             continue
         raw_model = path.stem.removeprefix("md_timing_")
+        if not include_paper_model(raw_model, source):
+            continue
         trajectory = path.with_name(f"nvt_{raw_model}.h5")
         reason = registered_md_failure_reason(trajectory) or failures.get((source, system, raw_model))
         if reason:
@@ -177,7 +180,20 @@ def finished_model_keys(
             key = timing_model_key(raw)
             for model in aliases.get(key, {key}):
                 terminal.setdefault(model, set()).add(system)
-    return {model for model, systems in terminal.items() if expected_systems <= systems}
+    return {model for model, systems in terminal.items()
+            if expected_systems <= systems and include_paper_model(model, source)}
+
+
+def comparison_model_label(model: str) -> str:
+    """Name the execution settings used by both runners on a paired row."""
+    torchsim_label = display_model_name(model, source=TORCHSIM_SOURCE)
+    ase_label = display_model_name(model, source=ASE_SOURCE)
+    if torchsim_label == ase_label:
+        return torchsim_label
+    base = MODEL_DISPLAY_NAMES.get(normalize_display_key(model), str(model))
+    torchsim_setting = model_execution_label(model, source=TORCHSIM_SOURCE)
+    ase_setting = model_execution_label(model, source=ASE_SOURCE)
+    return f"{base} (TorchSim: {torchsim_setting}; ASE: {ase_setting})"
 
 
 def compare_timings(torchsim: pd.DataFrame, ase: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -205,7 +221,7 @@ def compare_timings(torchsim: pd.DataFrame, ase: pd.DataFrame) -> tuple[pd.DataF
         ase_mean_ms_per_step=("ase_ms_per_step", "mean"),
     )
     summary["torchsim_speedup"] = summary["ase_mean_ms_per_step"] / summary["torchsim_mean_ms_per_step"]
-    summary["model_display"] = summary["model"].map(display_model_name)
+    summary["model_display"] = summary["model"].map(comparison_model_label)
     order = {model: index for index, model in enumerate(MODEL_DISPLAY_NAMES)}
     summary["_order"] = summary["model"].map(order).fillna(len(order))
     summary = summary.sort_values(["_order", "model"]).reset_index(drop=True)
