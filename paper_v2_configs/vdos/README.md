@@ -9,6 +9,15 @@ overwritten.
 
 ## Method
 
+The original CuZrAl reference contains two continuous stretches of 1,418 and 1,300
+frames. At the transition from `run_2/vasprun.xml` to `run_3/vasprun.xml`,
+the minimum-image RMS displacement is 47.5 times the median step. For
+all CuZrAl metrics, the benchmark reference contains frames 0–1417 inclusive
+(zero-based), the longer stretch. The MD observables use the same first
+1,418 frames of each successful MLIP trajectory. At 1 fs
+spacing this gives 1,416 central-difference velocities and four 566 fs
+Welch windows with the default settings.
+
 1. Unwrap positions using the recorded periodic cell and periodic-boundary
    flags. The present analysis is for fixed-cell NVT trajectories; changing
    cells are rejected explicitly. Unwrapping assumes the saved frames resolve

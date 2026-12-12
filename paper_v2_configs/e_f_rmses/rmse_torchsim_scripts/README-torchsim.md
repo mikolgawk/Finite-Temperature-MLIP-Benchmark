@@ -58,10 +58,11 @@ Summaries are written to `paper_v2_configs/e_f_rmses/data/e-f-predictions/md_eag
 and `paper_v2_configs/e_f_rmses/data/e-f-predictions/md-accelerated/`, respectively, as
 `rmse-results-all_<MD model name>.csv`. Failed frames are excluded from both sides
 of the comparison and recorded in `.failures.json` sidecars. Any failure produces
-a nonzero exit status. Reruns preserve existing CSV results and retry only the
-trajectories listed in a `.failures.json` sidecar. New rows are appended, while
-partial rows for retried trajectories are replaced to avoid duplicates. Without
-a sidecar, only eligible trajectories missing from the CSV are evaluated.
+a nonzero exit status. Reruns retry trajectories in the failures sidecar, or
+evaluate eligible trajectories missing from the CSV when the sidecar is absent.
+Both paths also re-evaluate rows whose frame counts differ from a curated
+prefix in `md_metadata.json`. CuZrAl uses the first 1,418 reference frames.
+Each new evaluation replaces the previous row for that trajectory.
 Results and remaining failures are checkpointed after each trajectory; resolved
 failure records are cleared, while failures for unavailable references or systems
 without completed MD remain recorded. Saved paths still match after moving the

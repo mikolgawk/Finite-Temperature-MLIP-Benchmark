@@ -250,13 +250,20 @@ def _run(model_name: str, predict, engine: str) -> None:
     if (output.exists() and full_output.exists() and summary_output.exists()
             and not failure_output.exists() and not args.force
             and not requested_systems):
-        cached_systems = set(pd.read_csv(summary_output)["system"])
+        cached = pd.read_csv(summary_output)
+        cached_systems = set(cached["system"])
         selected_systems = {path.parent.name for path in paths}
         selected_crystals = {system for system in selected_systems if is_molecular_crystal(system)}
-        if cached_systems <= selected_systems and selected_crystals <= cached_systems:
+        ref_lengths = cached["system"].map(
+            {system: meta.get("n_frames") for system, meta in metadata.items()}
+        )
+        exceeds_reference = "reference_frames_used" in cached and (
+            cached["reference_frames_used"] > ref_lengths
+        ).any()
+        if cached_systems <= selected_systems and selected_crystals <= cached_systems and not exceeds_reference:
             print(f"{output} exists; use --force to recompute.")
             return
-        print(f"{output} contains a different system selection; recomputing.")
+        print(f"{output} uses a different system selection or reference length; recomputing.")
 
     preserved_failures = []
     if requested_systems and failure_output.exists():

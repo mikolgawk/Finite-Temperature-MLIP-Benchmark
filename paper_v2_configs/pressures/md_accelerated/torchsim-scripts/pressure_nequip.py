@@ -262,5 +262,8 @@ if __name__ == "__main__":
         compile_with_stress(sys.argv[2:])
     else:
         run_torchsim_pressure(
-            MODEL_NAME, load_model(), "torchsim-nequip-stress-postprocessing"
+            MODEL_NAME,
+            load_model(),
+            "torchsim-nequip-stress-postprocessing",
+            state_dtype=STATE_DTYPE,
         )

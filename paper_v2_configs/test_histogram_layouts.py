@@ -55,7 +55,7 @@ class HistogramLayoutTests(unittest.TestCase):
                     np.testing.assert_allclose([bar.get_height() for bar in ax.patches], frame[metric])
                     headers = [text.get_text() for text in ax.texts
                                if text.get_text().startswith('Tier')]
-                    self.assertEqual(headers, ['Tier 1', 'Tier 3'])
+                    self.assertEqual(headers, ['Tier 1', 'Tier 4'])
 
     def test_rmse_category_panels_have_consistent_widths_and_centered_last_rows(self):
         types = ['pure metals', 'perovskites', 'metal dichalcogenides',
@@ -92,7 +92,7 @@ class HistogramLayoutTests(unittest.TestCase):
                                         for bar in ax.patches], [0, 1, 2])
             np.testing.assert_allclose([bar.get_height() for bar in ax.patches], [100, 20, 30])
             headers = [text.get_text() for text in ax.texts if text.get_text().startswith('Tier')]
-            self.assertEqual(headers, ['Tier 1', 'Tier 3'])
+            self.assertEqual(headers, ['Tier 1', 'Tier 4'])
         finally:
             plt.close(fig)
 

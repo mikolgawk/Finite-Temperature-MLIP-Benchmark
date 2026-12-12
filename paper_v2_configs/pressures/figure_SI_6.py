@@ -38,6 +38,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
+from paper_models import filter_paper_models, include_paper_model
 from system_filters import add_molecular_crystal_option
 from metric_sources import cohort_model_files
 from subplot_filters import (
@@ -94,8 +95,8 @@ SYSTEMS = {
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
 TIER_DEFS = [
     ("Tier 1", TIER_1, palette[2]),
     ("Tier 2", TIER_2, palette[1]),
@@ -105,8 +106,8 @@ TIER_DEFS = [
 TIER_ORDER = TIER_1 + TIER_2 + TIER_3 + TIER_4
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object | None = None) -> str:
+    return display_model_name(model, source)
 
 
 def format_error_value(error_percent: float | None) -> str:
@@ -115,8 +116,9 @@ def format_error_value(error_percent: float | None) -> str:
     return f"{error_percent:.1f}%"
 
 
-def format_model_label(model: str, error_percent: float | None, prefix: str | None = None) -> str:
-    label = display_name(model)
+def format_model_label(model: str, error_percent: float | None, prefix: str | None = None,
+                       source: object | None = None) -> str:
+    label = display_name(model, source)
     if prefix:
         label = f"{prefix}: {label}"
     if error_percent is None or not np.isfinite(error_percent):
@@ -217,7 +219,7 @@ def load_model_values(
 
     for model_file in model_files:
         model = parse_model_name(model_file, PER_FRAME_SUFFIX)
-        if model not in TIER_ORDER:
+        if model not in TIER_ORDER or not include_paper_model(model, source=pressures_dir):
             continue
         try:
             matched_reference = resolve_model_reference_pressure_file(
@@ -257,6 +259,8 @@ def collect_histogram_panels(
     include_molecular_crystals: bool = False,
 ) -> list[tuple[str, str, dict[str, np.ndarray], dict[str, np.ndarray], dict[str, float], np.ndarray]]:
     model_values, reference_values = load_model_values(pressures_dir, reference_file, include_molecular_crystals=include_molecular_crystals)
+    expected_models = [model for model in expected_models
+                       if include_paper_model(model, source=pressures_dir)]
     panels = []
     for system_type, ordered_systems in SYSTEMS.items():
         system_scores: dict[str, dict[str, float]] = {}
@@ -312,7 +316,9 @@ def collect_histogram_panels(
     return panels
 
 
-def extract_overall_errors(ranking_df: pd.DataFrame) -> pd.DataFrame:
+def extract_overall_errors(
+    ranking_df: pd.DataFrame, source: object | None = None,
+) -> pd.DataFrame:
     if "model" not in ranking_df.columns:
         raise ValueError("Ranking CSV is missing required column: 'model'")
     candidates = [
@@ -327,7 +333,7 @@ def extract_overall_errors(ranking_df: pd.DataFrame) -> pd.DataFrame:
             "'pressure_error_percent'."
         )
 
-    df = ranking_df[["model", error_col]].copy()
+    df = filter_paper_models(ranking_df, source=source)[["model", error_col]].copy()
     df["model"] = df["model"].map(normalize_model_name)
     df["pressure_error_percent"] = pd.to_numeric(df[error_col], errors="coerce")
     df = df[df["model"].isin(TIER_ORDER)].dropna(subset=["pressure_error_percent"]).copy()
@@ -335,8 +341,9 @@ def extract_overall_errors(ranking_df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values("tier_order").reset_index(drop=True)
 
 
-def draw_overall_pressure_error_plot(ax, ranking_df: pd.DataFrame, panel_label: str) -> None:
-    df = extract_overall_errors(ranking_df)
+def draw_overall_pressure_error_plot(ax, ranking_df: pd.DataFrame, panel_label: str,
+                                   source: object | None = None) -> None:
+    df = extract_overall_errors(ranking_df, source=source)
     if df.empty:
         raise ValueError("No tier-listed models with valid pressure errors found to plot.")
 
@@ -356,7 +363,9 @@ def draw_overall_pressure_error_plot(ax, ranking_df: pd.DataFrame, panel_label: 
     ax.set_xlabel("Model")
     ax.set_ylabel("Pressure hist. error [%]")
     ax.set_xticks(x)
-    ax.set_xticklabels([display_name(model) for model in models], rotation=45, ha="right")
+    ax.set_xticklabels([display_name(model, source).replace(" (", "\n(", 1)
+                        for model in models], rotation=45, rotation_mode="anchor",
+                       ha="right", multialignment="right")
     ax.grid(axis="y")
 
     boundaries: list[tuple[str, list[str], object, int, int, float]] = []
@@ -398,7 +407,8 @@ def plot_combined(
     output: Path,
     include_molecular_crystals: bool = False,
 ) -> None:
-    overall_errors = extract_overall_errors(ranking_df)
+    ranking_df = filter_paper_models(ranking_df, source=pressures_dir)
+    overall_errors = extract_overall_errors(ranking_df, source=pressures_dir)
     expected_models = overall_errors["model"].drop_duplicates().tolist()
     panels = collect_histogram_panels(
         pressures_dir, reference_file, bins, expected_models,
@@ -412,14 +422,14 @@ def plot_combined(
         nrows=n_hist_rows + 2,
         ncols=n_hist_cols * 2,
         figure=fig,
-        height_ratios=[0.78, 0.22] + [1.15] * n_hist_rows,
+        height_ratios=[0.78, 0.38] + [1.15] * n_hist_rows,
         hspace=0.48,
         wspace=0.30,
     )
     panel_labels = [f"({chr(97 + idx)})" for idx in range(len(panels) + 1)]
 
     overall_ax = fig.add_subplot(outer_gs[0, :])
-    draw_overall_pressure_error_plot(overall_ax, ranking_df, panel_labels[0])
+    draw_overall_pressure_error_plot(overall_ax, ranking_df, panel_labels[0], pressures_dir)
 
     for idx, (system_type, system, references_by_model, values_by_model, model_scores, edges) in enumerate(panels):
         visible_models = {
@@ -495,7 +505,7 @@ def plot_combined(
                     histtype="step",
                     color=tier_color,
                     linewidth=1.5,
-                    label=format_model_label(best, scores.get(best), prefix),
+                    label=format_model_label(best, scores.get(best), prefix, pressures_dir),
                 )
             if worst is not None and worst != best and worst in values_by_model:
                 ax.hist(
@@ -506,7 +516,7 @@ def plot_combined(
                     color=tier_color,
                     linewidth=1.5,
                     linestyle="--",
-                    label=format_model_label(worst, scores.get(worst), "Worst"),
+                    label=format_model_label(worst, scores.get(worst), "Worst", pressures_dir),
                 )
 
             if col == panels_in_row - 1:

@@ -11,8 +11,39 @@ def trajectory_key(path):
     return path.parent.name, path.name
 
 
+def selected_reference_counts(ref_dir, max_frames=None):
+    """Frame counts for references curated to a prefix of the supplied trajectory."""
+    metadata = ref_dir / 'md_metadata.json'
+    if not metadata.is_file():
+        metadata = ref_dir.parent / 'md_metadata.json'
+    if not metadata.is_file():
+        return {}
+    counts = {}
+    for system, entry in json.loads(metadata.read_text()).items():
+        if 'source_n_frames' in entry and entry['n_frames'] != entry['source_n_frames']:
+            count = entry['n_frames']
+            counts[system, Path(entry['initfile_path']).name] = (
+                count if max_frames is None else min(count, max_frames)
+            )
+    return counts
+
+
+def validate_selected_rows(frame, counts, source):
+    """Reject stale or partial curated-reference rows before computing or plotting means."""
+    for row in frame.itertuples():
+        expected = counts.get(trajectory_key(row.trajectory))
+        if expected is not None:
+            reference = getattr(row, 'n_reference_frames', None)
+            evaluated = getattr(row, 'n_evaluated_frames', None)
+            if reference != expected or evaluated != expected:
+                raise ValueError(
+                    f'{source}: {row.trajectory} has {evaluated}/{reference} '
+                    f'evaluated/reference frames. Re-evaluate the selected {expected} frames.'
+                )
+
+
 class RmseResults:
-    def __init__(self, output, files, *, force=False, exclude_trajectory=None):
+    def __init__(self, output, files, *, force=False, exclude_trajectory=None, selected_counts=None):
         self.output = output
         self.failure_file = output.with_suffix('.failures.json')
         self.rows = []
@@ -40,13 +71,23 @@ class RmseResults:
             selection_changed = len(rows) != len(self.rows) or len(failures) != len(previous_failures)
             self.rows, previous_failures = rows, failures
 
+        selected_counts = selected_counts or {}
+        stale = set()
+        for row in self.rows:
+            key = trajectory_key(row['trajectory'])
+            if key in selected_counts and any(
+                str(row.get(column)) != str(selected_counts[key])
+                for column in ('n_reference_frames', 'n_evaluated_frames')
+            ):
+                stale.add(key)
+
         if force or not output.exists():
             self.files = list(files)
         elif previous_failures:
-            failed = {trajectory_key(failure['file']) for failure in previous_failures}
-            self.files = [path for path in files if trajectory_key(path) in failed]
+            pending = stale | {trajectory_key(failure['file']) for failure in previous_failures}
+            self.files = [path for path in files if trajectory_key(path) in pending]
         else:
-            completed = {trajectory_key(row['trajectory']) for row in self.rows}
+            completed = {trajectory_key(row['trajectory']) for row in self.rows} - stale
             self.files = [path for path in files if trajectory_key(path) not in completed]
 
         scheduled = {trajectory_key(path) for path in self.files}

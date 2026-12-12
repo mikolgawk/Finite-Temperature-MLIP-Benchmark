@@ -35,6 +35,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import include_paper_model
 from system_filters import add_molecular_crystal_option, filter_pressure_systems
 from metric_sources import cohort_model_files
 
@@ -94,8 +95,8 @@ STRUCTURE_TO_TYPE = {
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
 TIER_ORDER = TIER_1 + TIER_2 + TIER_3 + TIER_4
 
 TIER_DEFS = [
@@ -118,8 +119,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(name)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: object | None = None) -> str:
+    return display_model_name(model, source)
 
 
 def structure_from_trajectory_file(path_like: str) -> str:
@@ -184,7 +185,7 @@ def build_pressure_dataframe(pressures_dir: Path, reference_file: Path | None, i
     parts: list[pd.DataFrame] = []
     for model_file in model_files:
         model_name = normalize_model_name(model_file.name.removesuffix(PER_FRAME_SUFFIX))
-        if model_name not in TIER_ORDER:
+        if model_name not in TIER_ORDER or not include_paper_model(model_name, source=pressures_dir):
             continue
         try:
             matched_reference = resolve_model_reference_pressure_file(
@@ -204,12 +205,12 @@ def build_pressure_dataframe(pressures_dir: Path, reference_file: Path | None, i
         if df_m.empty or df_ref.empty:
             continue
         for df, label, kind in ((df_ref, REF_LABEL, "reference"),
-                                (df_m, display_name(model_name), "model")):
+                                (df_m, display_name(model_name, pressures_dir), "model")):
             df["label"] = label
             df["model"] = model_name
             df["kind"] = kind
             parts.append(df[["model", "kind", "label", "pressure_GPa"]])
-        print(f"[INFO] {display_name(model_name)}: {len(df_m):,} frames; reference: {len(df_ref):,} frames")
+        print(f"[INFO] {display_name(model_name, pressures_dir)}: {len(df_m):,} frames; reference: {len(df_ref):,} frames")
 
     if not parts:
         raise RuntimeError("No usable model/reference pressure pairs could be loaded.")
@@ -324,8 +325,10 @@ def plot_violin(df: pd.DataFrame, output: str | Path) -> None:
                      transform=top.get_xaxis_transform(), ha="center", va="bottom",
                      fontsize=FONT_SIZE, color=tier_color, fontweight="bold")
     bottom.set_xticks(range(len(models_present)))
-    bottom.set_xticklabels([display_name(model) for model in models_present],
-                          rotation=45, ha="right", fontsize=FONT_SIZE)
+    model_labels = df.loc[df["kind"] == "model"].drop_duplicates("model").set_index("model")["label"]
+    bottom.set_xticklabels([model_labels.get(model, display_name(model)).replace(" (", "\n(", 1)
+                           for model in models_present], rotation=45, rotation_mode="anchor",
+                          ha="right", multialignment="right", fontsize=FONT_SIZE)
     fig.supylabel("Pressure [GPa]", fontsize=FONT_SIZE)
     handles = [mpatches.Patch(facecolor=REF_COLOR, alpha=0.65, label="Reference")]
     handles.extend(mpatches.Patch(facecolor=color, alpha=0.65, label=label)

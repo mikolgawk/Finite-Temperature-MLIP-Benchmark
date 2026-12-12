@@ -40,6 +40,50 @@ MODEL = "mace-mp-0"
 
 
 class UpdatedPlotPipelineTest(unittest.TestCase):
+    def test_paper_vdos_loaders_select_turbo_values_and_preserve_eager_data(self):
+        models = ["uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "orb-v2"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            means = root / "model_means.csv"
+            pairs = root / "pair_errors.csv"
+            pd.DataFrame({"model": models, "vdos_error_percent": [90, 80, 7, 15]}).to_csv(means, index=False)
+            pd.DataFrame({
+                "model": models, "system": [CU] * 4,
+                "vdos_error_percent": [90, 80, 7, 15],
+                "mlip_spectrum": ["mlip.csv"] * 4, "reference_spectrum": ["reference.csv"] * 4,
+            }).to_csv(pairs, index=False)
+            before = {path: path.read_bytes() for path in (means, pairs)}
+            selected = figure_5.load_model_means(means, source=ACCELERATED).set_index("mlip_model")
+            selected_pairs = figure_5.load_normalized_pairs(pairs, source=ACCELERATED)
+            self.assertEqual(set(selected.index), {"uma-s-omat-turbo", "orb-v2"})
+            self.assertEqual(set(selected_pairs.mlip_model), set(selected.index))
+            self.assertEqual(selected.loc["uma-s-omat-turbo", "vdos_error_percent"], 7)
+            eager = figure_5.load_model_means(means, source=EAGER)
+            self.assertIn("uma-s-omat", eager.mlip_model.to_list())
+            self.assertNotIn("uma-s-omat-compile", eager.mlip_model.to_list())
+            for path, contents in before.items():
+                self.assertEqual(path.read_bytes(), contents)
+
+    def test_ase_report_distinguishes_requested_exclusions_from_missing_data(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ase = root / "mlip-trajs-ase-accelerated"
+            comparison = root / "torchsim_vs_ase_accelerated"
+            ase.mkdir()
+            comparison.mkdir()
+            pd.DataFrame({
+                "model": ["uma-s-omat-turbo", "orb-v2"],
+                "system": [CU, CU], "failure_reason": ["", ""],
+            }).to_csv(ase / summarize_analysis.PAIR_FILE, index=False)
+            pd.DataFrame({
+                "model": ["orb-v2", "orb-v2"],
+                "dataset": [ACCELERATED, "mlip-trajs-ase-accelerated"],
+                "is_pareto": [True, True],
+            }).to_csv(comparison / "figure_SI_18_metrics.csv", index=False)
+            report = "\n".join(summarize_analysis.ase_comparison_report(root))
+            self.assertIn("requested runner-comparison selection: UMA-S-P1", report)
+            self.assertNotIn("without a full set", report)
+
     def test_default_comparison_uses_legacy_folder_instead_of_active_results(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

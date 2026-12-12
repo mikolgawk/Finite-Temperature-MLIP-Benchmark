@@ -64,6 +64,9 @@ class SI3SystemSelectionTests(unittest.TestCase):
                 eq = summary[summary.calculator == "eq-v2-m-omat"].iloc[0]
                 self.assertEqual(eq.energy_rmse, 6.)
                 self.assertEqual(eq.force_rmse, 12.)
+                self.assertEqual(namespace["plot_model_labels"]["orb-v2"],
+                                 "orb-v2" if source.endswith("accelerated") else "orb-v2 (eager)")
+                self.assertEqual(namespace["plot_model_labels"]["EquiformerV2"], "EquiformerV2 (eager)")
                 self.assertEqual(namespace["excluded_count"], 3)
                 self.assertFalse(list(folder.glob("*.pdf")))
 

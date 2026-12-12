@@ -35,6 +35,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
+from paper_models import filter_paper_models
 from correlation_labels import position_model_labels
 
 
@@ -48,8 +49,8 @@ def normalize_model_name(name: str) -> str:
     return str(name).strip().lower()
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: str | Path | None = None) -> str:
+    return display_model_name(model, source=source)
 
 
 def parse_args() -> argparse.Namespace:
@@ -82,7 +83,9 @@ def load_pressure(path: Path, backend: str | None = None, mode: str | None = Non
     return load_pressure_table(path, backend=backend, mode=mode)
 
 
-def plot_scatter(merged: pd.DataFrame, output_plot: Path) -> None:
+def plot_scatter(
+    merged: pd.DataFrame, output_plot: Path, source: str | Path | None = None
+) -> None:
     x = merged["pressure_error_percent"].to_numpy(dtype=float)
     y = merged["vdos_error_percent"].to_numpy(dtype=float)
 
@@ -105,8 +108,8 @@ def plot_scatter(merged: pd.DataFrame, output_plot: Path) -> None:
 
     tier_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
     tier_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-    tier_3 = ["mattersim-v1-5m", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-    tier_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+    tier_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
+    tier_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
     tier_colors = {
         "tier_1": palette[2],
         "tier_2": palette[1],
@@ -133,7 +136,7 @@ def plot_scatter(merged: pd.DataFrame, output_plot: Path) -> None:
 
     for xi, yi, model in zip(x, y, merged["model"]):
         txt = ax.annotate(
-            display_name(model),
+            display_name(model, source),
             xy=(xi, yi),
             xytext=(2, 2),
             textcoords='offset points',
@@ -166,7 +169,7 @@ def plot_scatter(merged: pd.DataFrame, output_plot: Path) -> None:
     legend_handles.append(mlines.Line2D([], [], color=tier_colors['tier_2'], marker='o', linestyle='None', markersize=6, label='Tier 2'))
     legend_handles.append(mlines.Line2D([], [], color=tier_colors['tier_3'], marker='o', linestyle='None', markersize=6, label='Tier 3'))
     legend_handles.append(mlines.Line2D([], [], color=tier_colors['tier_4'], marker='o', linestyle='None', markersize=6, label='Tier 4'))
-    ax.legend(handles=legend_handles, frameon=False, loc='upper left')
+    ax.legend(handles=legend_handles, frameon=False, loc='best')
 
     ax.set_xlim(right=79)
     # ax.set_ylim(bottom=19.6)
@@ -177,7 +180,7 @@ def plot_scatter(merged: pd.DataFrame, output_plot: Path) -> None:
 
     output_plot.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    position_model_labels(fig, [ax], max_offset_points=18, max_distance_points=18)
+    position_model_labels(fig, [ax], max_offset_points=12, max_distance_points=12)
     fig.savefig(output_plot)
     plt.close(fig)
 
@@ -194,6 +197,7 @@ def main() -> None:
     )
 
     merged = vdos.merge(pressure, on="model", how="inner")
+    merged = filter_paper_models(merged, source=args.source)
     merged = merged.sort_values("model").reset_index(drop=True)
 
     if merged.empty:
@@ -213,7 +217,7 @@ def main() -> None:
     with args.output_json.open("w", encoding="utf-8") as f:
         json.dump(corr, f, indent=2)
 
-    plot_scatter(merged, args.output_plot)
+    plot_scatter(merged, args.output_plot, source=args.source)
 
     print(f"Merged rows: {len(merged)}")
     print(f"Saved merged CSV: {args.output_csv}")

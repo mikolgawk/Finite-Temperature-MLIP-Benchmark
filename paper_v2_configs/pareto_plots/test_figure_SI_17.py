@@ -83,6 +83,16 @@ class FigureSI17Tests(unittest.TestCase):
         self.assertEqual(summary.model_display.tolist(), ["orb-v2"])
         self.assertEqual(paired.raw_model_ase.iloc[0], "orb-v2-force-only-ase")
 
+    def test_native_runner_comparison_keeps_turbo_as_only_accelerated_uma(self):
+        for source in (timing.TORCHSIM_SOURCE, timing.ASE_SOURCE):
+            suffix = "-force-only-ase" if source == timing.ASE_SOURCE else "-force-only"
+            for model in ("uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo"):
+                self.add_run(source, model + suffix)
+        paired, summary = self.compare()
+        self.assertEqual(paired.model.tolist(), ["uma-s-omat-turbo"])
+        self.assertEqual(summary.model.tolist(), ["uma-s-omat-turbo"])
+        self.assertEqual(summary.model_display.tolist(), ["UMA-S-P1"])
+
     def test_pet_torchscript_names_match_using_engine_metadata(self):
         for model in ("pet-oam-xl", "pet-omat-xl"):
             torchsim_model = model + "-force-only-torchscript"

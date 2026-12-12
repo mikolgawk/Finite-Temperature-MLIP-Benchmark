@@ -23,6 +23,7 @@ from md_success import (
 )
 from test_system_filters import load_module
 from metric_sources import model_trajectory_source
+from paper_models import include_paper_model
 
 
 SOURCES = ("mlip-trajs-torchsim-eager", "mlip-trajs-torchsim-accelerated")
@@ -131,18 +132,19 @@ class MdFailurePolicyTest(unittest.TestCase):
         expected = {
             (SOURCES[0], HYDROGEN, "mace-mh-omat"),
             (SOURCES[0], HYDROGEN, "mace-mpa-0"),
-            (SOURCES[0], INTERFACE, "eSEN-30M-OAM-force-only"),
             (SOURCES[1], HYDROGEN, "grace-mp"),
             (SOURCES[1], HYDROGEN, "mace-mh-omat-compile"),
             (SOURCES[1], HYDROGEN, "mace-mpa-0-compile"),
+            ("mlip-trajs-ase", HYDROGEN, "mace-mpa-0-ase"),
         }
         self.assertEqual(set(registry), expected)
         for source, system, model in expected:
-            other_source = SOURCES[1] if source == SOURCES[0] else SOURCES[0]
+            other_sources = [
+                other for other in (*SOURCES, "mlip-trajs-ase") if other != source
+            ]
             for run_source, run_system, should_succeed in (
                 (source, system, False),
-                (other_source, system, True),
-                ("mlip-trajs-ase", system, True),
+                *((other, system, True) for other in other_sources),
                 (source, METAL, True),
             ):
                 with self.subTest(source=run_source, system=run_system, model=model):
@@ -177,6 +179,8 @@ class MdFailurePolicyTest(unittest.TestCase):
                                     for entry_source, system, model in load_failed_md_runs()
                                     if entry_source != source
                                     and entry_source == model_trajectory_source(source, model)]
+            expected = [(system, model) for system, model in expected
+                        if include_paper_model(model, source)]
             for system, model in registered:
                 for run_system, seconds in ((system, 10.0), (METAL, 0.1)):
                     target = folder / run_system

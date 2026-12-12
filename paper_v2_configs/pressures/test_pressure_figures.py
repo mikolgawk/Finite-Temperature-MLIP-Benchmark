@@ -24,6 +24,24 @@ INTERFACE = "Pt111w24H2O_380K_Heenen_VASP"
 
 
 class PressureFiguresTest(unittest.TestCase):
+    def test_pressure_ranking_uses_turbo_only_without_changing_inputs(self) -> None:
+        ranking = pd.DataFrame({
+            "model": ["uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "orb-v2"],
+            "pressure_error_percent": [90.0, 80.0, 7.0, 15.0],
+        })
+        original = ranking.copy(deep=True)
+        accelerated = figure_SI_6.extract_overall_errors(
+            ranking, source="mlip-trajs-torchsim-accelerated",
+        ).set_index("model")
+        self.assertEqual(set(accelerated.index), {"uma-s-omat-turbo", "orb-v2"})
+        self.assertEqual(accelerated.loc["uma-s-omat-turbo", "pressure_error_percent"], 7.0)
+        eager = figure_SI_6.extract_overall_errors(
+            ranking, source="mlip-trajs-torchsim-eager",
+        )
+        self.assertIn("uma-s-omat", eager.model.to_list())
+        self.assertNotIn("uma-s-omat-compile", eager.model.to_list())
+        pd.testing.assert_frame_equal(ranking, original)
+
     def test_mae_draws_worst_histograms_while_si6_keeps_full_error_curves_hidden(self) -> None:
         values = np.array([0.1, 0.2, 0.3, 0.4])
         references = {"mace-mp-0": values, "orb-v2": values}
@@ -151,7 +169,7 @@ class PressureFiguresTest(unittest.TestCase):
                 self.assertEqual(model_calls[0].kwargs["label"], "Best: MACE-MP-0 (0.00 GPa)")
                 self.assertEqual(model_calls[0].kwargs["linestyle"], "-")
                 self.assertIs(model_calls[1].args[0], values[worst])
-                self.assertEqual(model_calls[1].kwargs["label"], f"Worst: CHGNet ({worst_offset:.2f} GPa)")
+                self.assertEqual(model_calls[1].kwargs["label"], f"Worst: CHGNet (ASE eager) ({worst_offset:.2f} GPa)")
                 self.assertEqual(model_calls[1].kwargs["linestyle"], "--")
                 self.assertEqual(tier_scores, {model: score for model, score in scores.items()
                                               if np.isfinite(score)})
@@ -179,7 +197,7 @@ class PressureFiguresTest(unittest.TestCase):
         self.assertEqual(reference_call.kwargs["label"], "Reference")
         self.assertIs(worst_call.args[0], values[worst])
         self.assertEqual(worst_call.kwargs["linestyle"], "--")
-        self.assertEqual(worst_call.kwargs["label"], "Worst: CHGNet (2000.00 GPa)")
+        self.assertEqual(worst_call.kwargs["label"], "Worst: CHGNet (ASE eager) (2000.00 GPa)")
 
     def test_mae_single_model_draws_once_and_tied_distinct_models_draw_both(self) -> None:
         models = ["mace-mp-0", "chgnet"]

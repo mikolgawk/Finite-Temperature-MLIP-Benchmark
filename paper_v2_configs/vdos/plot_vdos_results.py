@@ -22,6 +22,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import display_model_name
+from paper_models import filter_paper_models
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -45,11 +46,14 @@ def main() -> None:
     missing = required - set(frame.columns)
     if missing:
         raise ValueError(f"Missing columns in {args.model_means_file}: {sorted(missing)}")
+    frame = filter_paper_models(frame, source=args.model_means_file)
     frame["vdos_error_percent"] = pd.to_numeric(frame["vdos_error_percent"], errors="coerce")
     frame = frame.dropna(subset=["vdos_error_percent"]).sort_values("vdos_error_percent")
     if frame.empty:
         raise ValueError(f"No finite VDOS errors in {args.model_means_file}")
-    frame["model_display"] = frame["model"].map(display_model_name)
+    frame["model_display"] = frame["model"].map(
+        lambda model: display_model_name(model, source=args.model_means_file)
+    )
 
     height = max(3.5, 0.28 * len(frame) + 1.2)
     fig, ax = plt.subplots(figsize=(7.0, height))

@@ -203,7 +203,8 @@ def run_sensitivity(
         reference_cache = {}
         if successful.any():
             path = data_dir / "ref-trajs" / system / "traj.extxyz"
-            reference_positions = vdos.load_reference_positions(path)
+            prefix_frames = metadata[system].get("vdos_contiguous_prefix_frames")
+            reference_positions = vdos.load_reference_positions(path, contiguous_prefix_frames=prefix_frames)
             numbers = vdos.load_reference_atomic_numbers(path)
             masses = vdos.standard_atomic_masses(numbers)
         for pair in system_pairs.itertuples(index=False):
@@ -224,7 +225,11 @@ def run_sensitivity(
             if not torchsim_md_succeeded(path):
                 raise ValueError(f"Frozen successful run is no longer successful: {path}")
             n_matched = min(len(reference_positions), vdos.h5_frame_count(path))
-            if n_matched != pair.matched_frames:
+            expected_frames = pair.matched_frames
+            if prefix_frames is not None:
+                # The frozen population predates the continuous-prefix selection.
+                expected_frames = min(expected_frames, prefix_frames)
+            if n_matched != expected_frames:
                 raise ValueError(f"Matched frame count changed for {system}/{pair.model}")
             samples, is_velocity = vdos.load_mlip_samples(path, n_matched)
             mlip_numbers = vdos.load_mlip_atomic_numbers(path, n_atoms=samples.shape[1])

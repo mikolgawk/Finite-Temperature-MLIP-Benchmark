@@ -55,7 +55,18 @@ os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
 import tensorflow as tf
 
-for _gpu in tf.config.list_physical_devices("GPU"):
+_tf_gpus = tf.config.list_physical_devices("GPU")
+if not tf.test.is_built_with_cuda() or not _tf_gpus:
+    import platform
+    raise RuntimeError(
+        "GRACE TorchSim requires CUDA-enabled TensorFlow as well as PyTorch: "
+        f"architecture={platform.machine()}, TensorFlow={tf.__version__}, "
+        f"built_with_cuda={tf.test.is_built_with_cuda()}, GPUs={_tf_gpus}. "
+        "On GH200/ARM64, check that uv has not installed a CPU-only TensorFlow "
+        "wheel. Use a compatible CUDA-enabled ARM64 TensorFlow build and ensure "
+        "the GPU is visible inside the job."
+    )
+for _gpu in _tf_gpus:
     tf.config.experimental.set_memory_growth(_gpu, True)  # else TF takes all VRAM from torch
 tf.config.experimental.enable_tensor_float_32_execution(False)
 

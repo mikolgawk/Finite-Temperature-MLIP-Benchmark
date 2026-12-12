@@ -95,6 +95,24 @@ class RmseResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'Evaluation incomplete'):
             self.run_backend(fixture, failed_frames=failed)
 
+    def test_curated_prefix_replaces_only_the_changed_reference(self):
+        for backend in self.backends:
+            with self.subTest(backend=backend.__name__), self.fixture(backend) as fixture:
+                self.run_backend(fixture)
+                previous = self.rows(fixture)
+                name = fixture.names[0]
+                entry = {'source_n_frames': 2, 'n_frames': 1, 'initfile_path': 'traj.extxyz'}
+                (fixture.args.ref_dir / 'md_metadata.json').write_text(json.dumps({name: entry}))
+
+                # Narrow reruns also find the parent reference manifest.
+                fixture.args.ref_dir = fixture.paths[0].parent
+                self.assertEqual(self.run_backend(fixture, energy_error=2.0), [(name, 0)])
+                updated = self.rows(fixture)
+                self.assertEqual(updated[:-1], previous[1:])
+                self.assertEqual(updated[-1]['n_evaluated_frames'], '1')
+                self.assertEqual(float(updated[-1]['energy_rmse']), 2.0)
+                self.assertEqual(self.run_backend(fixture), [])
+
     def test_retry_only_failed_trajectories_and_replace_partial_rows(self):
         for backend in self.backends:
             with self.subTest(backend=backend.__name__), self.fixture(backend) as fixture:

@@ -106,6 +106,13 @@ The legacy FairChem scripts expect these local checkpoints:
 | `md_eq_v2_M_omat.py` | `paper_v2_configs/data/models/eqV2_86M_omat_mp_salex.pt` |
 | `md_esen_30M_OAM.py` | `paper_v2_configs/data/models/esen_30m_oam.pt` |
 
+These two scripts pin torch-sim 0.5.2, whose `ts.integrate` converts only
+`timestep` to internal time units and passes thermostat kwargs through
+unconverted. Since 2026-12-10 they convert `tau`/`gamma` themselves
+(`PS_TO_INTERNAL_TIME`). Trajectories produced before that date used a
+Nose-Hoover/V-rescale `tau` about 98x too short (~0.41 fs instead of 40 fs) and
+a Langevin `gamma` about 98x too large, and should be regenerated.
+
 Other scripts use their model libraries' loaders and caches. GRACE OAM also
 prepares a local artifact at
 `paper_v2_configs/data/models/GRACE-2L-OMAT-large-ft-AM-fp32` if absent. Its eager

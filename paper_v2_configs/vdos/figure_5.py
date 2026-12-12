@@ -39,6 +39,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models
 from system_filters import add_molecular_crystal_option, filter_molecular_crystals
 from subplot_filters import (
     display_error_percent, display_full_error_legend, format_subplot_error_percent,
@@ -90,8 +91,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(key)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source: str | Path | None = None) -> str:
+    return display_model_name(model, source=source)
 
 
 REF_COLOR = "black"
@@ -102,19 +103,19 @@ TIER_2_MODELS = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
 TIER_3_MODELS = [
     "mattersim-v1-5m",
     "grace-oam",
-    "orb-v3-omat",
-    "orb-v3-direct-omat",
     "esen-30m-oam",
     "nequip",
     "eq-v2-m-omat",
     "pet-oam-xl",
-    "pet-omat-xl",
     "grace-oam-compiled",
     "mattersim-v1-5m-compile",
     "pet-oam-xl-torchscript",
-    "pet-omat-xl-torchscript",
 ]
 TIER_4_MODELS = [
+    "orb-v3-omat",
+    "orb-v3-direct-omat",
+    "pet-omat-xl",
+    "pet-omat-xl-torchscript",
     "mace-mh-omat",
     "mace-mh-omat-compile",
     "uma-s-omat",
@@ -211,6 +212,45 @@ def shared_visible_spectrum_ylim(
             if np.any(visible):
                 peak = max(peak, float(np.max(y[visible])))
     return (0.0, (1.0 + headroom) * peak if peak > 0.0 else 1.0)
+
+
+def prune_overlapping_tier_tick_labels(
+    fig: plt.Figure, axis_stacks: list[list[plt.Axes]],
+) -> int:
+    """Hide a lower tier's upper tick label only when it touches the row above."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    clearance = fig.dpi / 72
+    hidden = 0
+    for axes in axis_stacks:
+        for upper, lower in zip(axes, axes[1:]):
+            if not upper.axison or not lower.axison:
+                continue
+            y_min, y_max = sorted(lower.get_ylim())
+            ticks = [
+                tick for tick in lower.yaxis.get_major_ticks()
+                if y_min <= tick.get_loc() <= y_max
+            ]
+            if not ticks:
+                continue
+            upper_boxes = [
+                label.get_window_extent(renderer)
+                for label in upper.get_yticklabels() if label.get_visible()
+            ]
+            highest_tick = max(ticks, key=lambda tick: tick.get_loc())
+            for label in (highest_tick.label1, highest_tick.label2):
+                if not label.get_visible():
+                    continue
+                box = label.get_window_extent(renderer)
+                if any(
+                    box.x0 < other.x1 and other.x0 < box.x1
+                    and box.y0 < other.y1 + clearance
+                    and other.y0 < box.y1 + clearance
+                    for other in upper_boxes
+                ):
+                    label.set_visible(False)
+                    hidden += 1
+    return hidden
 
 
 def infer_system_type(system: str) -> str:
@@ -449,9 +489,11 @@ def finite_float(value: object) -> float | None:
     return number
 
 
-def format_model_label_with_vdos_error(model_name: str, error_value: object) -> str:
+def format_model_label_with_vdos_error(
+    model_name: str, error_value: object, source: str | Path | None = None
+) -> str:
     error_percent = finite_float(error_value)
-    display = display_name(model_name)
+    display = display_name(model_name, source)
     if error_percent is None:
         return display
 
@@ -568,7 +610,7 @@ def canonicalize_model_name(value: object) -> str | None:
     return CANONICAL_MODEL_BY_LOWER.get(normalized)
 
 
-def load_model_means(path: Path) -> pd.DataFrame:
+def load_model_means(path: Path, source: object | None = None) -> pd.DataFrame:
     if not path.is_file():
         raise FileNotFoundError(f"VDOS model means file not found: {path}")
     df = pd.read_csv(path)
@@ -609,6 +651,7 @@ def load_model_means(path: Path) -> pd.DataFrame:
             "vdos_error_percent": errors,
         }
     )
+    out = filter_paper_models(out, source=source or path, model_column="mlip_model")
     out["mlip_model"] = out["mlip_model"].astype(str)
     excluded_models_lower = {model.lower() for model in EXCLUDED_MODELS}
     out = out[
@@ -635,9 +678,10 @@ def load_model_means(path: Path) -> pd.DataFrame:
 
 
 def draw_overall_vdos_error_plot(
-    ax: plt.Axes, model_means_df: pd.DataFrame, panel_label: str
+    ax: plt.Axes, model_means_df: pd.DataFrame, panel_label: str,
+    source: str | Path | None = None,
 ) -> None:
-    df = model_means_df.copy()
+    df = filter_paper_models(model_means_df, source=source, model_column="mlip_model")
 
     selected_rows = []
     selected_labels: list[str] = []
@@ -662,7 +706,7 @@ def draw_overall_vdos_error_plot(
 
         selected_rows.extend([row for _, row in tier_sub.iterrows()])
         selected_labels.extend(
-            [display_name(str(model)) for model in tier_sub["mlip_model"]]
+            [display_name(str(model), source) for model in tier_sub["mlip_model"]]
         )
         selected_colors.extend([tier_color] * len(tier_sub))
 
@@ -753,7 +797,9 @@ def draw_overall_vdos_error_plot(
         print(f"VDOS Error medians [%] -> {format_tier_median_summary(tier_medians)}")
 
 
-def load_normalized_pairs(path: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
+def load_normalized_pairs(
+    path: Path, include_molecular_crystals: bool = False, source: object | None = None,
+) -> pd.DataFrame:
     if not path.is_file():
         raise FileNotFoundError(f"VDOS pair table not found: {path}")
     df = pd.read_csv(path)
@@ -790,6 +836,7 @@ def load_normalized_pairs(path: Path, include_molecular_crystals: bool = False) 
         out["system_type"] = df["system_type"]
     if "failure_reason" in df.columns:
         out["failure_reason"] = df["failure_reason"]
+    out = filter_paper_models(out, source=source or path, model_column="mlip_model")
     out["system"] = out["system"].astype(str)
     out["mlip_model"] = out["mlip_model"].astype(str)
     excluded_models_lower = {model.lower() for model in EXCLUDED_MODELS}
@@ -818,8 +865,12 @@ def load_normalized_pairs(path: Path, include_molecular_crystals: bool = False) 
 
 
 def plot_combined(
-    norm_df: pd.DataFrame, model_means_df: pd.DataFrame, output_file: Path
+    norm_df: pd.DataFrame, model_means_df: pd.DataFrame, output_file: Path,
+    source: str | Path | None = None,
 ) -> None:
+    norm_df = filter_paper_models(norm_df, source=source, model_column="mlip_model")
+    model_means_df = filter_paper_models(model_means_df, source=source, model_column="mlip_model")
+    axis_stacks: list[list[plt.Axes]] = []
     available_system_types = [
         system_type
         for system_type in SYSTEM_TYPES
@@ -835,7 +886,7 @@ def plot_combined(
     n_top_rows = int(np.ceil(n_system_types / n_cols))
     center_last_two = n_top_rows > 1 and (n_system_types % n_cols == 2)
     outer_wspace = 0.45
-    bar_system_gap_ratio = 0.30
+    bar_system_gap_ratio = 0.48
 
     # Match the v1 RDF panel canvas, adding height only for extra system rows.
     fig = plt.figure(figsize=(3.53 * 3.0, 3.53 * (3.55 + 1.55 * (n_top_rows - 2))))
@@ -880,7 +931,7 @@ def plot_combined(
     panel_labels = [f"({chr(97 + idx)})" for idx in range(n_system_types + 1)]
 
     overall_ax = fig.add_subplot(outer_gs[0, :])
-    draw_overall_vdos_error_plot(overall_ax, model_means_df, panel_labels[0])
+    draw_overall_vdos_error_plot(overall_ax, model_means_df, panel_labels[0], source)
 
     for idx, system_type in enumerate(available_system_types):
         row_idx, col_sel, logical_col, items_in_row = panel_slots[idx]
@@ -904,6 +955,7 @@ def plot_combined(
         tier_axes = [
             fig.add_subplot(sub_gs[tier_idx]) for tier_idx in range(len(TIER_PANELS))
         ]
+        axis_stacks.append(tier_axes)
 
         ref_row = pick_reference_row(representative_subset, representative_system)
         if ref_row is None:
@@ -979,7 +1031,7 @@ def plot_combined(
                             x_best,
                             normalize_area(x_best, y_best),
                             label=format_model_label_with_vdos_error(
-                                best_model, best_row["vdos_error_percent"]
+                                best_model, best_row["vdos_error_percent"], source
                             ),
                             color=tier_color,
                             linewidth=1.6,
@@ -1003,7 +1055,7 @@ def plot_combined(
                             x_worst,
                             normalize_area(x_worst, y_worst),
                             label=format_model_label_with_vdos_error(
-                                worst_model, worst_row["vdos_error_percent"]
+                                worst_model, worst_row["vdos_error_percent"], source
                             ),
                             color=tier_color,
                             linewidth=1.4,
@@ -1033,7 +1085,7 @@ def plot_combined(
             handles, labels = ax.get_legend_handles_labels()
             for model in full_error_models_for_legend(representative_subset, tier_models):
                 handles.append(Line2D([], [], color="none", linestyle="none"))
-                labels.append(format_model_label_with_vdos_error(model, 100.0))
+                labels.append(format_model_label_with_vdos_error(model, 100.0, source))
             if np.isfinite(tier_mean_error):
                 handles = handles + [
                     Line2D([], [], color="none", linestyle="none", linewidth=0)
@@ -1062,6 +1114,7 @@ def plot_combined(
             ax.set_ylim(*limits)
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
+    prune_overlapping_tier_tick_labels(fig, axis_stacks)
     fig.savefig(output_file, bbox_inches="tight", pad_inches=0.02)
     plt.close(fig)
 
@@ -1104,10 +1157,12 @@ def main() -> None:
     model_means_path = args.model_mean_file or (
         source_results / "vdos_model_mean_ev_normalized_same_simulation_length.csv"
     )
-    normalized_pairs = load_normalized_pairs(normalized_pairs_path, include_molecular_crystals=args.include_molecular_crystals)
-    model_means = load_model_means(model_means_path)
+    normalized_pairs = load_normalized_pairs(
+        normalized_pairs_path, include_molecular_crystals=args.include_molecular_crystals, source=args.source,
+    )
+    model_means = load_model_means(model_means_path, source=args.source)
 
-    plot_combined(normalized_pairs, model_means, args.output_file)
+    plot_combined(normalized_pairs, model_means, args.output_file, source=args.source)
     print(f"Saved combined VDOS panel plot to {args.output_file}")
 
 

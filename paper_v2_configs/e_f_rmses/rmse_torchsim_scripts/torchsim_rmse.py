@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from md_success import torchsim_md_succeeded
 from system_filters import add_molecular_crystal_option, include_system
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from rmse_results import RmseResults
+from rmse_results import RmseResults, selected_reference_counts, trajectory_key
 
 _ARGS = None
 _SCRIPT = None
@@ -145,8 +145,9 @@ def run_rmse(model_name, model, engine='torchsim', *, state_dtype=None,
     print(f'{model_name}: {len(files)} selected reference trajectories with completed TorchSim MD')
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output = args.output_dir / f'rmse-results-all_{model_name}.csv'
+    selected_counts = selected_reference_counts(args.ref_dir, args.max_frames)
     results = RmseResults(
-        output, files, force=args.force,
+        output, files, force=args.force, selected_counts=selected_counts,
         exclude_trajectory=lambda path: not include_system(
             path, getattr(args, 'include_molecular_crystals', False)
         ),
@@ -195,10 +196,12 @@ def run_rmse(model_name, model, engine='torchsim', *, state_dtype=None,
             e_squared = f_squared = 0.0
             n_eval = n_ref = n_components = 0
             natoms = None
-            iterator = iread(path, index=':' if args.max_frames is None else f':{args.max_frames}')
+            expected = selected_counts.get(trajectory_key(path))
+            limit = expected if expected is not None else args.max_frames
+            iterator = iread(path, index=':' if limit is None else f':{limit}')
             frame_iterator = tqdm(
                 iterator,
-                total=count_extxyz_frames(path, args.max_frames),
+                total=count_extxyz_frames(path, limit),
                 desc=path.parent.name,
                 unit='frame',
                 leave=False,
@@ -223,6 +226,8 @@ def run_rmse(model_name, model, engine='torchsim', *, state_dtype=None,
                     if args.debug:
                         import traceback
                         traceback.print_exc()
+            if expected is not None and n_ref != expected:
+                raise ValueError(f'Expected {expected} selected reference frames, found {n_ref}')
             if not n_eval:
                 raise ValueError('No successfully evaluated frames')
             row = dict(system=system, temperature_K=temperature,

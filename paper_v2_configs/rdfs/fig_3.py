@@ -30,6 +30,7 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
+from paper_models import filter_paper_models, include_paper_model
 from system_filters import add_molecular_crystal_option, include_system
 from subplot_filters import (
     display_error_percent, display_full_error_legend, fit_subplot_legends,
@@ -74,8 +75,8 @@ def normalize_model_name(name: str) -> str:
     return normalize_display_key(normalized)
 
 
-def display_name(model: str) -> str:
-    return display_model_name(model)
+def display_name(model: str, source=None) -> str:
+    return display_model_name(model, source=source)
 EXCLUDED_MODELS = {"pet-mad"}
 
 SYSTEMS = {
@@ -99,8 +100,8 @@ SYSTEMS = {
 
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
-TIER_3 = ["mattersim-v1-5M", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]
-TIER_4 = ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
+TIER_3 = ["mattersim-v1-5M", "grace-oam", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript"]
+TIER_4 = ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]
 
 TIER_1_NORM = [normalize_model_name(model) for model in TIER_1]
 TIER_2_NORM = [normalize_model_name(model) for model in TIER_2]
@@ -246,6 +247,7 @@ def load_overall_scores(path: Path) -> pd.DataFrame:
     df = pd.read_csv(path)
     if "Calculator" not in df.columns:
         raise ValueError("Missing column in overall RDF file: Calculator")
+    df = filter_paper_models(df, source=path, model_column="Calculator")
 
     out = df[["Calculator"]].copy()
     out["Calculator"] = out["Calculator"].astype(str)
@@ -295,6 +297,8 @@ def find_model_error_means(system_list, csv_dir: Path):
     model_means = {}
     for filename in files:
         model = filename.replace("rdf_similarity_scores_same_simulation_length_", "").replace(".csv", "")
+        if not include_paper_model(model, source=csv_dir):
+            continue
         path = csv_dir / filename
         df = load_model_errors(path)
         if df is None:
@@ -315,6 +319,8 @@ def find_model_system_errors(system_name: str, csv_dir: Path):
     model_errors = {}
     for filename in files:
         model = filename.replace("rdf_similarity_scores_same_simulation_length_", "").replace(".csv", "")
+        if not include_paper_model(model, source=csv_dir):
+            continue
         path = csv_dir / filename
         df = load_model_errors(path)
         if df is None:
@@ -384,8 +390,8 @@ def load_saved_rdf(system: str, model_name: str | None, rdf_dir: str):
     return None
 
 
-def format_model_label(model_name: str, system_errors: dict[str, float]) -> str:
-    name = display_name(model_name)
+def format_model_label(model_name: str, system_errors: dict[str, float], source=None) -> str:
+    name = display_name(model_name, source=source)
     rdf_error = system_errors.get(model_name, np.nan)
     suffix = ""
     if np.isfinite(rdf_error):
@@ -488,7 +494,7 @@ def build_system_title(system_type: str, system_name: str) -> str:
     return f"{system_type}\n{system_name}"
 
 
-def draw_overall_error_plot(ax, overall_df: pd.DataFrame) -> None:
+def draw_overall_error_plot(ax, overall_df: pd.DataFrame, source=None) -> None:
     tier_order_norm = TIER_1_NORM + TIER_2_NORM + TIER_3_NORM + TIER_4_NORM
     df = overall_df.copy()
     df["calculator_norm"] = df["Calculator"].map(normalize_model_name)
@@ -525,7 +531,7 @@ def draw_overall_error_plot(ax, overall_df: pd.DataFrame) -> None:
     ax.set_xlabel("Model")
     ax.set_ylabel("RDF error [%]")
     ax.set_xticks(x_pos)
-    ax.set_xticklabels([display_name(model) for model in models], rotation=45, ha="right", fontsize=FONT_SIZE)
+    ax.set_xticklabels([display_name(model, source=source) for model in models], rotation=45, ha="right", fontsize=FONT_SIZE)
     ax.grid(axis="y")
 
     def tier_median(tier_models: list[str]) -> float:
@@ -683,7 +689,7 @@ def plot_combined(
                         linewidth=1.6,
                         alpha=0.9,
                         linestyle="-",
-                        label=format_model_label(best_model, system_errors),
+                        label=format_model_label(best_model, system_errors, source=rdf_csv_dir),
                     )
 
             if worst_model and worst_model != best_model:
@@ -696,7 +702,7 @@ def plot_combined(
                         linewidth=1.4,
                         alpha=0.9,
                         linestyle="--",
-                        label=format_model_label(worst_model, system_errors),
+                        label=format_model_label(worst_model, system_errors, source=rdf_csv_dir),
                     )
 
             rdf_ax.set_xlim(0, None)
@@ -718,7 +724,7 @@ def plot_combined(
             handles, labels = rdf_ax.get_legend_handles_labels()
             for model in full_error_models_for_legend(system, tier_models, system_errors, rdf_dir):
                 handles.append(Line2D([], [], color="none", linestyle="none"))
-                labels.append(format_model_label(model, system_errors))
+                labels.append(format_model_label(model, system_errors, source=rdf_csv_dir))
             if np.isfinite(mean_rdf_error):
                 mean_handle = Line2D([], [], color="none", linestyle="none")
                 handles.append(mean_handle)
@@ -738,7 +744,7 @@ def plot_combined(
                 )
 
     overall_ax = fig.add_subplot(outer_gs[0, :])
-    draw_overall_error_plot(overall_ax, overall_df)
+    draw_overall_error_plot(overall_ax, overall_df, source=overall_rdf_file)
 
     output_path = Path(output)
     output_path.parent.mkdir(parents=True, exist_ok=True)

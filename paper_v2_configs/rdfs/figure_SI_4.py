@@ -59,8 +59,8 @@ def load_panel_data(
                 continue
             curve = rdf.load_saved_rdf(SYSTEM, model, saved)
             if curve is not None:
-                curves.append((rdf.format_model_label(model, errors), curve, linestyle))
-        legend_only = [rdf.format_model_label(model, errors)
+                curves.append((rdf.format_model_label(model, errors, source=rdf_csv_dir), curve, linestyle))
+        legend_only = [rdf.format_model_label(model, errors, source=rdf_csv_dir)
                        for model in rdf.full_error_models_for_legend(SYSTEM, models, errors, saved)]
         panels.append(TierPanel(label, color, rdf.tier_mean_rdf_error(models, errors), curves, legend_only))
     return reference, panels

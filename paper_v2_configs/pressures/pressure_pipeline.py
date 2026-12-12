@@ -118,6 +118,9 @@ def read_reference_csv(path, metadata, first_step=0):
     if "frame_index" not in df:
         raise ValueError("Reference CSV needs frame_index to align simulation times")
     df = df.drop_duplicates(["trajectory_file", "frame_index"])
+    # A saved reference CSV may predate a shorter canonical trajectory.
+    frame_limits = df.system.map({s: meta.get("n_frames") for s, meta in metadata.items()})
+    df = df.loc[frame_limits.isna() | (df.frame_index < frame_limits)].copy()
     if "time_fs" not in df:
         df["time_fs"] = [
             (first_step + float(i) * positive(metadata[s].get("position_print_stride") or 1, "stride"))

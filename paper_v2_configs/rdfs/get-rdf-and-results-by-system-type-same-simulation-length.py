@@ -36,6 +36,7 @@ from md_success import (
     torchsim_md_succeeded,
 )
 from metric_sources import cohort_model_path, model_trajectory_source, select_model_names
+from paper_models import include_paper_model
 from system_filters import (
     DEFAULT_EXCLUDED_SYSTEM_TYPES,
     add_molecular_crystal_option,
@@ -331,6 +332,11 @@ def process_source(args: argparse.Namespace, source: str) -> None:
     print(f"\n=== Trajectory source: {trajectory_dir} ===")
     print(f"Results directory: {results_dir}")
     discovered_trajectories = discover_mlip_trajectories(trajectory_dir)
+    discovered_trajectories = {
+        system: {model: path for model, path in models.items()
+                 if include_paper_model(model, source=source)}
+        for system, models in discovered_trajectories.items()
+    }
     all_discovered_model_names = {
         model
         for system_models in discovered_trajectories.values()

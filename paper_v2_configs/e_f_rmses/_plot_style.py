@@ -4,7 +4,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.text import Annotation, Text
 
 
-def space_tier_labels(fig):
+def space_tier_labels(fig, reserve_header_space=False):
     """Space tier labels while keeping median connectors strictly vertical."""
     groups_by_axis = []
     for ax in fig.axes:
@@ -15,6 +15,11 @@ def space_tier_labels(fig):
             median_labels = [text for text in ax.texts
                              if isinstance(text, Annotation)
                              and text.get_color() == header.get_color()]
+            if reserve_header_space:
+                # These rows are fitted inside the axes below; excluding them
+                # from constrained layout avoids a shrinking-margin feedback.
+                for text in [header, *median_labels]:
+                    text.set_in_layout(False)
             groups.append((header.get_position()[0], [header, *median_labels]))
         groups_by_axis.append((ax, groups))
 
@@ -26,6 +31,22 @@ def space_tier_labels(fig):
         for ax, groups in groups_by_axis:
             if not groups:
                 continue
+            if reserve_header_space:
+                # Long execution labels can shorten the axes under constrained
+                # layout. Reserve the two annotation rows in physical units.
+                bounds = ax.get_window_extent(renderer)
+                text_height = max(Text.get_window_extent(text, renderer).height
+                                  for _, texts in groups for text in texts)
+                peak = max((bar.get_y() + bar.get_height() for bar in ax.patches), default=0)
+                if peak > 0 and bounds.height > 0:
+                    reserved = min(0.75, 3 * text_height / bounds.height)
+                    ax.set_ylim(0, peak / (1 - reserved))
+                header_y = ax.transData.inverted().transform((bounds.x0, bounds.y1 - 1.15 * text_height))[1]
+                median_y = ax.transData.inverted().transform((bounds.x0, bounds.y1 - 2.5 * text_height))[1]
+                for _, texts in groups:
+                    for text in texts:
+                        y = median_y if isinstance(text, Annotation) else header_y
+                        text.set_position((text.get_position()[0], y))
             half_widths = [max(Text.get_window_extent(text, renderer).width
                                for text in texts) / 2 for _, texts in groups]
             bounds = ax.get_window_extent(renderer)

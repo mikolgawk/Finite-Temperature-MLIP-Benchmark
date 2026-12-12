@@ -14,6 +14,8 @@ from system_filters import (
 )
 from metric_sources import SOURCES, model_trajectory_source, cohort_trajectory_path, source_from_path
 from model_display_names import normalize_display_key
+from paper_models import include_paper_model
+from e_f_rmses.rmse_results import selected_reference_counts, validate_selected_rows
 
 
 DATA_DIR = Path(__file__).resolve().parent / 'data' / 'e-f-predictions'
@@ -143,6 +145,7 @@ def load_all_data(
         )
 
     md_data_dir = md_data_dir or Path(__file__).resolve().parent.parent / 'data'
+    selected_counts = selected_reference_counts(md_data_dir / 'ref-trajs')
     frames = []
     target_sources = sources if sources is not None else {csv_source(path) for path in csv_files}
     for csv_file in csv_files:
@@ -156,6 +159,8 @@ def load_all_data(
         frame['calculator'] = model_name
         frame['trajectory_source'] = source
         for cohort in cohorts:
+            if not include_paper_model(model_name, source=cohort):
+                continue
             cohort_frame = frame.assign(source=cohort)
             if 'trajectory' not in frame.columns:
                 raise ValueError(f'Missing trajectory column in {csv_file}')
@@ -164,6 +169,7 @@ def load_all_data(
                     md_data_dir, cohort, Path(ref).parent.name, model_name,
                 )) if isinstance(ref, str) else False
             )].copy()
+            validate_selected_rows(cohort_frame, selected_counts, csv_file)
             frames.append(cohort_frame)
 
     if not frames:

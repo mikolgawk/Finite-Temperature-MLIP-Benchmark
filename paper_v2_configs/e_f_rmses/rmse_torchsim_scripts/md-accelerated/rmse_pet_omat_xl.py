@@ -48,6 +48,7 @@ torch.backends.cudnn.benchmark = False
 import torch_sim as ts
 from ase.io import read
 from upet import get_upet
+from huggingface_hub import hf_hub_download
 # Embedded implementation: this runner has no local helper imports.
 import csv
 import json
@@ -101,8 +102,9 @@ def main():
     # model
     # PET, xl size, OMat-only checkpoint (PBE, not MP-consistent), latest version as in
     # the ASE benchmark
+    checkpoint = hf_hub_download("lab-cosmo/upet", "models/pet-omat-xl-v1.0.0.ckpt")
     model = MetatomicModel(
-        model=get_upet(model="pet-omat", size="xl", version="1.0.0"),
+        model=get_upet(checkpoint_path=checkpoint),
         device=device, compute_stress=False,
     )
 

@@ -10,7 +10,7 @@ import sys
 PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
-from model_display_names import MODEL_DISPLAY_NAMES
+from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
 
 FONT_SIZE = 12
 PANEL_HEIGHT = 3.53 * 1.2
@@ -45,6 +45,7 @@ def normalize_calculator_name(name):
 
 BASE_DIR = Path(__file__).resolve().parent
 from _plot_inputs import plot_args, read_metric_csv
+from _plot_style import space_tier_labels
 RESULTS_DIR, PLOTS_DIR = plot_args()
 INPUT_CSV = RESULTS_DIR / 'mean_metrics_by_system_type_and_model.csv'
 OUTPUT_PDF = PLOTS_DIR / 'figure_SI_1.pdf'
@@ -61,8 +62,8 @@ SYSTEM_TYPE_ORDER = [
 
 tier_1 = [normalize_calculator_name(model) for model in ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]]
 tier_2 = [normalize_calculator_name(model) for model in ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]]
-tier_3 = [normalize_calculator_name(model) for model in ["mattersim-v1-5M", "grace-oam", "orb-v3-omat", "orb-v3-direct-omat", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "pet-omat-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript", "pet-omat-xl-torchscript"]]
-tier_4 = [normalize_calculator_name(model) for model in ["mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]]
+tier_3 = [normalize_calculator_name(model) for model in ["mattersim-v1-5M", "grace-oam", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript"]]
+tier_4 = [normalize_calculator_name(model) for model in ["orb-v3-omat", "orb-v3-direct-omat", "pet-omat-xl", "pet-omat-xl-torchscript", "mace-mh-omat", "mace-mh-omat-compile", "uma-s-omat", "uma-s-omat-compile", "uma-s-omat-turbo", "uma-m-omat", "uma-m-omat-compile", "uma-m-omat-turbo"]]
 
 tier_defs = [
     ("Tier 1", tier_1, palette[2]),
@@ -122,6 +123,11 @@ def main() -> None:
         raise ValueError(f'Missing required columns in {INPUT_CSV}: {sorted(missing)}')
 
     df = df.copy()
+    # Render execution settings without changing the calculator identity keys.
+    plot_model_labels = {
+        normalize_calculator_name(name): display_model_name(name, source=RESULTS_DIR)
+        for name in df['calculator'].unique()
+    }
     df['system_type'] = df['system_type'].astype(str).str.strip().str.lower()
     df['calculator'] = df['calculator'].map(normalize_calculator_name)
     df['energy_rmse'] = pd.to_numeric(df['energy_rmse'], errors='coerce')
@@ -216,7 +222,7 @@ def main() -> None:
         show_ylabel = (idx % ncols == 0)
         ax.set_ylabel('Energy RMSE [eV/atom]' if show_ylabel else '')
         ax.set_xticks(x)
-        ax.set_xticklabels(selected_labels, rotation=45, ha='right', fontsize=FONT_SIZE)
+        ax.set_xticklabels([plot_model_labels[name] for name in selected_labels], rotation=45, ha='right', fontsize=FONT_SIZE)
         ax.grid(axis='y')
         y_max = float(selected_df['energy_rmse'].max())
         ax.set_ylim(0, y_max * 1.25)
@@ -256,7 +262,11 @@ def main() -> None:
             )
 
     OUTPUT_PDF.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT_PDF)
+    space_tier_labels(fig, reserve_header_space=True)
+    fig.canvas.draw()
+    fig.set_layout_engine(None)
+    space_tier_labels(fig, reserve_header_space=True)
+    fig.savefig(OUTPUT_PDF, bbox_inches='tight', pad_inches=0.2)
     plt.close(fig)
     print(f'Saved {OUTPUT_PDF}')
 

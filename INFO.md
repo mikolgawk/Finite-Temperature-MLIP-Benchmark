@@ -112,7 +112,7 @@ physical workload. **Accelerated** settings refer to faster model inference.
 | Au | 1500 | 1.0 | Nose-Hoover | 40 | 20.1620 |
 | Cu | 1000 | 1.0 | Nose-Hoover | 40 | 36.0070 |
 | CuAu | 500 | 1.0 | Nose-Hoover | 40 | 1.1050 |
-| CuZrAl | 1500 | 1.0 | Nose-Hoover | 40 | 2.7180 |
+| CuZrAl | 1500 | 1.0 | Nose-Hoover | 40 | 1.4180 |
 | LiMgAlZnSn | 600 | 1.0 | Nose-Hoover | 40 | 3.0150 |
 | LiMgAlZnSn | 900 | 1.0 | Nose-Hoover | 40 | 2.1810 |
 | MoS2 | 300 | 1.0 | velocity rescaling | 1 | 20.0000 |
@@ -128,6 +128,13 @@ physical workload. **Accelerated** settings refer to faster model inference.
 | TiSe2 | 400 | 1.0 | Nose-Hoover | 40 | 14.7160 | -->
 
 Per-system MD metadata is located in `paper_v2_configs/data/ref-trajs/md_metadata.json`
+
+For CuZrAl, all energy, force, RDF, pressure and VDOS metrics use original
+frames 0 through 1417 inclusive. If preparing the reference from the
+2,718-frame release, copy the first 1,418 complete extxyz records into the
+benchmark's `traj.extxyz`. Its SHA-256 digest is
+`1102c35f4388307e0267d50c00894d82544197a4c4a8384fd3f728f6a8415aac`.
+The 1 fs sampling interval gives 1.417 ps between the first and last positions.
 
 All systems currently use a position, energy, and force print stride of one.
 Stress also has stride one where it exists in the reference calculation; the
