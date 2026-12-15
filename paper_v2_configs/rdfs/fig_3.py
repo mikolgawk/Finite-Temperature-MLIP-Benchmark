@@ -334,6 +334,11 @@ def find_model_system_errors(system_name: str, csv_dir: Path):
 
 
 def format_chemical_subscripts(name: str) -> str:
+    name = re.sub(
+        r"Pt(\d{3})w(\d+)H2O",
+        r"Pt(\1) + \2 H$_{2}$O",
+        name,
+    )
     return re.sub(r"(?<=[A-Za-z])(\d+)", r"$_{\1}$", name)
 
 
