@@ -22,7 +22,7 @@ CHGNet 0.4.2 exposes an ASE calculator, but does not expose a TorchSim model
 adapter.  This runner therefore uses ASE's NVT integrators while writing the
 same TorchSim HDF5 schema consumed by this repository's RDF analysis:
 
-    <OUT_ROOT>/<system>/nvt_chgnet-force-only.h5
+    <OUT_ROOT>/<system>/nvt_chgnet-force-only-ase.h5
 
 Per-system MD settings come from ``md_metadata.json``.  CHGNet is fixed to
 float32 by the package; TF32 and cuDNN autotuning are disabled to match the
@@ -32,22 +32,26 @@ Run:  uv run md_chgnet_force_only.py
 """
 
 import csv
+import inspect
 import json
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import torch
 from ase import units
+from ase.constraints import FixAtoms
 from ase.io import read
 from ase.md.bussi import Bussi
 from ase.md.langevin import Langevin
-from ase.md.nose_hoover_chain import NoseHooverChainNVT
+from ase.md.nose_hoover_chain import NoseHooverChainNVT, NoseHooverChainThermostat
 from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
-from chgnet.model.dynamics import CHGNetCalculator
-from chgnet.model.model import CHGNet
-from torch_sim.trajectory import TorchSimTrajectory
 from tqdm.auto import tqdm
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from pt_water import apply_reference_settings, initial_structure
 
 
 # Match the deterministic floating-point settings used by the TorchSim scripts.
@@ -57,11 +61,9 @@ torch.backends.cudnn.allow_tf32 = False
 torch.backends.cudnn.benchmark = False
 
 
-MODEL_NAME = "chgnet-force-only"
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
-METADATA_FILE = REPO / "updated_configs" / "data" / "ref-trajs" / "md_metadata.json"
-OUT_ROOT = REPO / "updated_configs" / "data" / "mlip-trajs-torchsim-matched"
+MODEL_NAME = "chgnet-force-only-ase"
+METADATA_FILE = HERE.parent / "data" / "ref-trajs" / "md_metadata.json"
+OUT_ROOT = HERE.parent / "data" / "mlip-trajs-ase-eager"
 
 CHAIN_LENGTH = 1
 CHAIN_STEPS = 1
@@ -72,6 +74,8 @@ class TorchSimHDF5Writer:
     """Write ASE snapshots in the HDF5 layout used by the TorchSim runners."""
 
     def __init__(self, filename: Path, atoms, model_name: str = MODEL_NAME):
+        from torch_sim.trajectory import TorchSimTrajectory
+
         self.atoms = atoms
         self.trajectory = TorchSimTrajectory(
             filename, mode="w", metadata={"model": model_name, "engine": "ase"}
@@ -109,6 +113,23 @@ def atoms_velocities_ps(atoms) -> np.ndarray:
     return (atoms.get_velocities() * (1000.0 * units.fs)).astype(np.float32)
 
 
+class _FixedAtomsNVT(NoseHooverChainNVT):
+    """Handle FixAtoms in ASE versions that count every atom in the thermostat."""
+
+    def __init__(self, atoms, *, timestep, **bath):
+        super().__init__(atoms, timestep=timestep, **bath)
+        n_mobile = atoms.get_number_of_degrees_of_freedom() // 3
+        self._thermostat = NoseHooverChainThermostat(
+            num_atoms_global=n_mobile, masses=self.masses, **bath,
+        )
+
+    def _get_forces(self):
+        # Older ASE advances its own momenta with get_forces(md=True). That
+        # bypasses FixAtoms even when the saved coordinates look stationary.
+        self._update_atoms()
+        return self.atoms.get_forces(apply_constraint=True)
+
+
 def make_integrator(atoms, thermostat: str, temperature_k: float, timestep_fs: float,
                     tau_fs: float | None, rng: np.random.Generator):
     """Create the closest ASE implementation of the reference thermostat."""
@@ -125,7 +146,16 @@ def make_integrator(atoms, thermostat: str, temperature_k: float, timestep_fs: f
     if thermostat == "Nose-Hoover":
         if tau_fs is None:
             raise ValueError("Nose-Hoover thermostat requires a coupling time")
-        return NoseHooverChainNVT(
+        integrator = NoseHooverChainNVT
+        if atoms.constraints:
+            if not all(isinstance(c, FixAtoms) for c in atoms.constraints):
+                raise ValueError("Only FixAtoms constraints are supported for constrained NVT")
+            # Project the initial momenta before the integrator caches them.
+            atoms.set_momenta(atoms.get_momenta(), apply_constraint=True)
+            # ASE 3.30+ handles constraints and thermostat degrees of freedom natively.
+            if "num_atoms_global" in inspect.signature(NoseHooverChainThermostat).parameters:
+                integrator = _FixedAtomsNVT
+        return integrator(
             atoms, timestep=timestep, temperature_K=temperature_k,
             tdamp=tau_fs * units.fs, tchain=CHAIN_LENGTH, tloop=CHAIN_STEPS,
         )
@@ -148,18 +178,27 @@ def synchronize_cuda() -> None:
         torch.cuda.synchronize()
 
 
-class ForceOnlyCHGNetCalculator(CHGNetCalculator):
-    """Request CHGNet energy and forces without its stress or magmom heads."""
+def build_calculator(device):
+    """Load CHGNet only when starting production MD."""
+    from chgnet.model.dynamics import CHGNetCalculator
+    from chgnet.model.model import CHGNet
 
-    implemented_properties = ("energy", "free_energy", "forces")
+    class ForceOnlyCHGNetCalculator(CHGNetCalculator):
+        """Request CHGNet energy and forces without its stress or magmom heads."""
 
-    def calculate(self, atoms=None, properties=None, system_changes=None) -> None:
-        super().calculate(
-            atoms=atoms,
-            properties=properties,
-            system_changes=system_changes,
-            task="ef",
-        )
+        implemented_properties = ("energy", "free_energy", "forces")
+
+        def calculate(self, atoms=None, properties=None, system_changes=None) -> None:
+            super().calculate(
+                atoms=atoms,
+                properties=properties,
+                system_changes=system_changes,
+                task="ef",
+            )
+
+    return ForceOnlyCHGNetCalculator(
+        model=CHGNet.load(use_device=device), use_device=device, on_isolated_atoms="error"
+    )
 
 
 def main() -> None:
@@ -169,15 +208,12 @@ def main() -> None:
     device = "cuda:0"
     model_name = MODEL_NAME
     # Loading the model once reuses the same fp32 checkpoint across systems.
-    potential = CHGNet.load(use_device=device)
-    calculator = ForceOnlyCHGNetCalculator(
-        model=potential, use_device=device, on_isolated_atoms="error"
-    )
+    calculator = build_calculator(device)
     metadata = json.loads(METADATA_FILE.read_text())
 
     for name, meta in metadata.items():
         try:
-            init_file = REPO / meta["initfile_path"]
+            init_file = initial_structure(meta)
             if not init_file.is_file():
                 print(f"[{model_name}] {name}: init file missing, skipping ({init_file})")
                 continue
@@ -201,6 +237,7 @@ def main() -> None:
             engine = "ase+chgnet-0.4.2-force-only"
 
             atoms = read(init_file, index=0)
+            apply_reference_settings(atoms, name, meta)
             atoms.calc = calculator
             rng = np.random.default_rng(SEED)
             MaxwellBoltzmannDistribution(atoms, temperature_K=temperature_k, rng=rng)

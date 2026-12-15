@@ -42,6 +42,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from pt_water import initial_structure, initialize_md
+
 import torch
 
 # Match the numerical settings used by the other accelerated TorchSim runs.
@@ -297,7 +300,7 @@ def run_system(name: str, meta: dict[str, object], model: NequIPTorchSimCalc) ->
         return
 
     try:
-        init_file = REPO / str(meta["initfile_path"])
+        init_file = initial_structure(meta)
         if not init_file.is_file():
             print(f"[{MODEL_NAME}] {name}: init file missing, skipping ({init_file})")
             return
@@ -312,8 +315,9 @@ def run_system(name: str, meta: dict[str, object], model: NequIPTorchSimCalc) ->
 
         atoms = read(init_file, index=0)
         out_dir.mkdir(parents=True, exist_ok=True)
-        state = ts.initialize_state(atoms, DEVICE, STATE_DTYPE)
-        state.rng = SEED
+        state, integrator, init_kwargs = initialize_md(
+            atoms, name, meta, DEVICE, STATE_DTYPE, SEED, integrator, init_kwargs,
+        )
 
         print(
             f"[{MODEL_NAME}] {name}: T={temperature_k:.0f} K, dt={timestep_fs:g} fs, "
