@@ -33,7 +33,11 @@ import csv
 import json
 import os
 import time
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from pt_water import initial_structure, initialize_md
 
 # Vesin reads this at import time.  PET's large cutoff produces 2,098
 # neighbors/atom for dense periodic H at 1050 K, above Vesin's 1,000 default.
@@ -133,7 +137,7 @@ def run_torchsim_md(
             continue
 
         try:
-            init_file = REPO / meta["initfile_path"]
+            init_file = initial_structure(meta)
             if not init_file.is_file():
                 print(f"[{model_name}] {name}: init file missing, skipping ({init_file})")
                 continue
@@ -167,8 +171,9 @@ def run_torchsim_md(
             atoms0 = read(init_file, index=0)
             out_dir.mkdir(parents=True, exist_ok=True)
 
-            state = ts.initialize_state(atoms0, device, state_dtype)
-            state.rng = SEED
+            state, integrator, init_kwargs = initialize_md(
+                atoms0, name, meta, device, state_dtype, SEED, integrator, init_kwargs,
+            )
 
             # Uniform policy: exactly one force/energy evaluation on the initial
             # state, outside the timed region, without changing the MD state.

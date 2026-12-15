@@ -97,7 +97,10 @@ paper_v2_configs/data/ref-trajs/md_metadata.json
 This JSON maps system names to settings including `initfile_path`,
 `temperature`, `timestep`, `thermostat_type`, `thermostat_coupling_constant`,
 `position_print_stride`, and `trajectory_length_ps`. Initial structure paths are
-resolved relative to the repository root. Missing structures are reported and skipped.
+resolved relative to `paper_v2_configs/` for `data/...` paths. Absolute paths and
+repository-relative `paper_v2_configs/...` paths are also supported. Missing
+structures are reported and skipped. Keep the shared `paper_v2_configs/pt_water.py`
+with these runners when copying them to a compute node.
 
 The legacy FairChem scripts expect these local checkpoints:
 

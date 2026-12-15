@@ -247,6 +247,8 @@
   },
   "Pt111w24H2O_380K_Heenen_VASP": {
     "initfile_path": "data/ref-trajs/Pt111w24H2O_380K_Heenen_VASP/traj.extxyz",
+    "masses_u": {"H": 2.0, "O": 16.0, "Pt": 195.08},
+    "mass_source": "Inferred from reference forces and accelerations after projecting out thermostat friction. The extxyz omits masses.",
     "n_frames": 3843,
     "trajectory_length_ps": 3.843,
     "temperature": 380,
