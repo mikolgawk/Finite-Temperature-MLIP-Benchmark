@@ -23,8 +23,8 @@ MODEL_DISPLAY_NAMES: dict[str, str] = {
     # Tier 3: OAM models, MatterSim, and EquiformerV2.
     "mattersim-v1-5m": "MatterSim-v1.0.0-5M",
     "mattersim-v1-5m-compile": "MatterSim-v1.0.0-5M",
-    "grace-oam": "GRACE-2L-OAM",
-    "grace-oam-compiled": "GRACE-2L-OAM",
+    "grace-oam": "GRACE-2L-OAM-L",
+    "grace-oam-compiled": "GRACE-2L-OAM-L",
     "esen-30m-oam": "eSEN-30M-OAM",
     "nequip": "NequIP-OAM-L",
     "eq-v2-m-omat": "EquiformerV2",

@@ -57,7 +57,7 @@ The main V2 directories are:
 | `pareto_plots/` | Timing, system-size scaling, and combined accuracy/speed plots. |
 
 The V2 calculator catalog contains 17 models: CHGNet, EquiformerV2,
-eSEN-30M-OAM, GRACE-2L-MPtrj, GRACE-2L-OAM, MACE-MH-1-OMAT, MACE-MP-0, MACE-MPA-0,
+eSEN-30M-OAM, GRACE-2L-MPtrj, GRACE-2L-OAM-L, MACE-MH-1-OMAT, MACE-MP-0, MACE-MPA-0,
 MatterSim-v1.0.0-5M, NequIP-OAM-L, orb-v2, orb-v3-conservative, orb-v3-direct, PET-OAM-XL,
 PET-OMAT-XL, UMA-S-P1, and UMA-M-P1. Dedicated runner coverage differs
 slightly between workflows; the available `md_*.py` files are the source of
