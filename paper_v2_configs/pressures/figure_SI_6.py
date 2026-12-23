@@ -93,6 +93,9 @@ SYSTEMS = {
     "Hydrogen": ["H_1050K_Rupp_QE"],
 }
 
+# Panel titles spell out the class name used in the paper. SYSTEMS keys stay as data labels.
+SYSTEM_TYPE_TITLES = {"Metal dichalcogenides": "Transition metal dichalcogenides"}
+
 TIER_1 = ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]
 TIER_2 = ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]
 TIER_3 = ["mattersim-v1-5m", "grace-oam", "esen-30m-oam", "nequip", "eq-v2-m-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5m-compile", "pet-oam-xl-torchscript"]
@@ -465,7 +468,10 @@ def plot_combined(
         for tier_idx, (tier_label, tier_models, tier_color) in enumerate(TIER_DEFS):
             ax = fig.add_subplot(sub_gs[tier_idx])
             if tier_idx == 0:
-                ax.set_title(f"{system_type}\n{format_system_name(system)}")
+                ax.set_title(
+                    f"{SYSTEM_TYPE_TITLES.get(system_type, system_type)}\n"
+                    f"{format_system_name(system)}"
+                )
                 ax.text(
                     0.02,
                     0.95,

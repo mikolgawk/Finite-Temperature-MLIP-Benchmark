@@ -60,6 +60,9 @@ SYSTEM_TYPE_ORDER = [
     'hydrogen'
 ]
 
+# Panel titles spell out the class name used in the paper. The keys above stay as data labels.
+SYSTEM_TYPE_TITLES = {'metal dichalcogenides': 'transition metal dichalcogenides'}
+
 tier_1 = [normalize_calculator_name(model) for model in ["chgnet", "mace-mp-0", "mace-mp-0-compile", "grace-mp"]]
 tier_2 = [normalize_calculator_name(model) for model in ["mace-mpa-0", "mace-mpa-0-compile", "orb-v2"]]
 tier_3 = [normalize_calculator_name(model) for model in ["mattersim-v1-5M", "grace-oam", "eSEN-30M-OAM", "nequip", "eq-v2-M-omat", "pet-oam-xl", "grace-oam-compiled", "mattersim-v1-5M-compile", "pet-oam-xl-torchscript"]]
@@ -217,7 +220,7 @@ def main() -> None:
             linewidth=0.5,
         )
 
-        ax.set_title(system_type.title())
+        ax.set_title(SYSTEM_TYPE_TITLES.get(system_type, system_type).title())
         ax.set_xlabel('Model')
         show_ylabel = (idx % ncols == 0)
         ax.set_ylabel(r'Force RMSE [eV/$\AA$]' if show_ylabel else '')

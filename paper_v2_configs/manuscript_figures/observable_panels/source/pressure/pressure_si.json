@@ -1,0 +1,457 @@
+{
+  "panels": [
+    {
+      "key": "b",
+      "material": "Pure metals",
+      "system": "bulk Ag (600 K)",
+      "system_id": "bulkAg_600K_Kapil",
+      "tiers": [
+        {
+          "reference": "b",
+          "mean": 100.0,
+          "mean_label": "100.0%",
+          "n_valid": 3,
+          "lines": []
+        },
+        {
+          "reference": "b",
+          "mean": 99.52775209999598,
+          "mean_label": "99.5%",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 99.05550419999196,
+              "error_label": "99.1%",
+              "key": "b2_best",
+              "role": "best",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "b",
+          "mean": 93.8259448307276,
+          "mean_label": "93.8%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 85.55122382540894,
+              "error_label": "85.6%",
+              "key": "b3_best",
+              "role": "best",
+              "model_id": "grace-oam-compiled"
+            },
+            {
+              "model": "PET-OAM-XL",
+              "error": 97.75732486636389,
+              "error_label": "97.8%",
+              "key": "b3_worst",
+              "role": "worst",
+              "model_id": "pet-oam-xl-torchscript"
+            }
+          ]
+        },
+        {
+          "reference": "b",
+          "mean": 35.22366464370403,
+          "mean_label": "35.2%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "UMA-M-P1",
+              "error": 9.465053655399702,
+              "error_label": "9.5%",
+              "key": "b4_best",
+              "role": "best",
+              "model_id": "uma-m-omat-turbo"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 68.73919858526587,
+              "error_label": "68.7%",
+              "key": "b4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-direct-omat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "c",
+      "material": "Perovskites",
+      "system": "CsSnI$_3$ (500 K)",
+      "system_id": "CsSnI3_500K_Ivor_VASP",
+      "tiers": [
+        {
+          "reference": "c",
+          "mean": 70.81582870307629,
+          "mean_label": "70.8%",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 19.73844694403035,
+              "error_label": "19.7%",
+              "key": "c1_best",
+              "role": "best",
+              "model_id": "chgnet"
+            },
+            {
+              "model": "MACE-MP-0",
+              "error": 96.83561458192166,
+              "error_label": "96.8%",
+              "key": "c1_worst",
+              "role": "worst",
+              "model_id": "mace-mp-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 27.419026968423903,
+          "mean_label": "27.4%",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 23.695622713104758,
+              "error_label": "23.7%",
+              "key": "c2_best",
+              "role": "best",
+              "model_id": "mace-mpa-0-compile"
+            },
+            {
+              "model": "orb-v2",
+              "error": 31.14243122374305,
+              "error_label": "31.1%",
+              "key": "c2_worst",
+              "role": "worst",
+              "model_id": "orb-v2"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 32.737046573609796,
+          "mean_label": "32.7%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 15.130776527984825,
+              "error_label": "15.1%",
+              "key": "c3_best",
+              "role": "best",
+              "model_id": "grace-oam-compiled"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 69.63003116953517,
+              "error_label": "69.6%",
+              "key": "c3_worst",
+              "role": "worst",
+              "model_id": "mattersim-v1-5m-compile"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 17.854722862176445,
+          "mean_label": "17.9%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 9.493156254234991,
+              "error_label": "9.5%",
+              "key": "c4_best",
+              "role": "best",
+              "model_id": "orb-v3-omat"
+            },
+            {
+              "model": "UMA-M-P1",
+              "error": 27.36820707412928,
+              "error_label": "27.4%",
+              "key": "c4_worst",
+              "role": "worst",
+              "model_id": "uma-m-omat-turbo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "d",
+      "material": "Metal dichalcogenides",
+      "system": "bulk MoS$_2$ (300 K)",
+      "system_id": "bulkMoS2_300K_NO-VdW_J.Kioseoglou_VASP",
+      "tiers": [
+        {
+          "reference": "d",
+          "mean": 48.705000000000005,
+          "mean_label": "48.7%",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "MACE-MP-0",
+              "error": 13.614999999999998,
+              "error_label": "13.6%",
+              "key": "d1_best",
+              "role": "best",
+              "model_id": "mace-mp-0-compile"
+            },
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 86.75500000000001,
+              "error_label": "86.8%",
+              "key": "d1_worst",
+              "role": "worst",
+              "model_id": "grace-mp"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 69.86749999999999,
+          "mean_label": "69.9%",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 42.97,
+              "error_label": "43.0%",
+              "key": "d2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 96.76499999999999,
+              "error_label": "96.8%",
+              "key": "d2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 37.58083333333333,
+          "mean_label": "37.6%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 11.275000000000002,
+              "error_label": "11.3%",
+              "key": "d3_best",
+              "role": "best",
+              "model_id": "esen-30m-oam"
+            },
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 54.515,
+              "error_label": "54.5%",
+              "key": "d3_worst",
+              "role": "worst",
+              "model_id": "grace-oam-compiled"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 36.36416666666667,
+          "mean_label": "36.4%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "UMA-S-P1",
+              "error": 14.890000000000004,
+              "error_label": "14.9%",
+              "key": "d4_best",
+              "role": "best",
+              "model_id": "uma-s-omat-turbo"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 73.485,
+              "error_label": "73.5%",
+              "key": "d4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-direct-omat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e",
+      "material": "Metal alloys",
+      "system": "bulk Pt$_3$Co (300 K)",
+      "system_id": "bulkPt3Co_300K_J.Kioseoglou_VASP",
+      "tiers": [
+        {
+          "reference": "e",
+          "mean": 96.36514232012871,
+          "mean_label": "96.4%",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 94.6862904381899,
+              "error_label": "94.7%",
+              "key": "e1_best",
+              "role": "best",
+              "model_id": "grace-mp"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 97.5677354613657,
+              "error_label": "97.6%",
+              "key": "e1_worst",
+              "role": "worst",
+              "model_id": "chgnet"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 99.82080565776272,
+          "mean_label": "99.8%",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 99.71806756821333,
+              "error_label": "99.7%",
+              "key": "e2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 99.9235437473121,
+              "error_label": "99.9%",
+              "key": "e2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 99.70930695592615,
+          "mean_label": "99.7%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 99.51259138911455,
+              "error_label": "99.5%",
+              "key": "e3_best",
+              "role": "best",
+              "model_id": "mattersim-v1-5m-compile"
+            },
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 99.95221484207005,
+              "error_label": "<100.0%",
+              "key": "e3_worst",
+              "role": "worst",
+              "model_id": "esen-30m-oam"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 94.82407097688792,
+          "mean_label": "94.8%",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 86.39556553734411,
+              "error_label": "86.4%",
+              "key": "e4_best",
+              "role": "best",
+              "model_id": "mace-mh-omat-compile"
+            },
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 97.80666125101544,
+              "error_label": "97.8%",
+              "key": "e4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-omat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "f",
+      "material": "Hydrogen",
+      "system": "H (1050 K)",
+      "system_id": "H_1050K_Rupp_QE",
+      "tiers": [
+        {
+          "reference": "f1_ref",
+          "mean": 100.0,
+          "mean_label": "100.0%",
+          "n_valid": 0,
+          "lines": []
+        },
+        {
+          "reference": "f",
+          "mean": 100.0,
+          "mean_label": "100.0%",
+          "n_valid": 1,
+          "lines": []
+        },
+        {
+          "reference": "f",
+          "mean": 97.21599402092676,
+          "mean_label": "97.2%",
+          "n_valid": 4,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 84.02466367713004,
+              "error_label": "84.0%",
+              "key": "f3_best",
+              "role": "best",
+              "model_id": "mattersim-v1-5m-compile"
+            },
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 99.2713004484305,
+              "error_label": "99.3%",
+              "key": "f3_worst",
+              "role": "worst",
+              "model_id": "eq-v2-m-omat"
+            }
+          ]
+        },
+        {
+          "reference": "f",
+          "mean": 99.97197309417041,
+          "mean_label": "100.0%",
+          "n_valid": 4,
+          "lines": [
+            {
+              "model": "UMA-S-P1",
+              "error": 99.83183856502242,
+              "error_label": "99.8%",
+              "key": "f4_best",
+              "role": "best",
+              "model_id": "uma-s-omat-turbo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

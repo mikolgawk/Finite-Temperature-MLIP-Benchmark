@@ -1,0 +1,447 @@
+{
+  "panels": [
+    {
+      "key": "b",
+      "material": "Pure metals",
+      "system": "bulk Ag (600 K)",
+      "tiers": [
+        {
+          "mean": 5.667691169225121,
+          "lines": [
+            {
+              "model": "MACE-MP-0",
+              "error": 2.4752513530119478,
+              "key": "b1_best",
+              "role": "best"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 5.7563757799739985,
+              "key": "b1_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 2.71301051296449,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 2.007384508362181,
+              "key": "b2_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v2",
+              "error": 4.584053541756019,
+              "key": "b2_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 2.6070246018967786,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 2.900356065216395,
+              "key": "b3_best",
+              "role": "best"
+            },
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 3.869927573726448,
+              "key": "b3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 2.033633084865665,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 1.3479058461027082,
+              "key": "b4_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 3.565671340938522,
+              "key": "b4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.03,
+      "ymax": 107.1092131174237
+    },
+    {
+      "key": "c",
+      "material": "Perovskites",
+      "system": "MAPbBr$_3$ (300 K)",
+      "tiers": [
+        {
+          "mean": 22.650495336236734,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 33.05485102520408,
+              "key": "c1_best",
+              "role": "best"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 43.603231551713996,
+              "key": "c1_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 13.796097915168783,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 23.21775260005966,
+              "key": "c2_best",
+              "role": "best"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 28.452108294864043,
+              "key": "c2_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 16.02770023352447,
+          "lines": [
+            {
+              "model": "PET-OAM-XL",
+              "error": 24.0804877457108,
+              "key": "c3_best",
+              "role": "best"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 38.273253169748514,
+              "key": "c3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 13.980814984831923,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 22.498754716398707,
+              "key": "c4_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 36.99626046802015,
+              "key": "c4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.02,
+      "ymax": 68.0738710224502
+    },
+    {
+      "key": "d",
+      "material": "Metal dichalcogenides",
+      "system": "bulk MoS$_2$ (300 K)",
+      "tiers": [
+        {
+          "mean": 24.100008312071868,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 15.288687597792622,
+              "key": "d1_best",
+              "role": "best"
+            },
+            {
+              "model": "MACE-MP-0",
+              "error": 41.94418475199615,
+              "key": "d1_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 25.285125974121314,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 27.766051912783112,
+              "key": "d2_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v2",
+              "error": 59.63444857468995,
+              "key": "d2_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 9.460911620700653,
+          "lines": [
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 9.302550668217053,
+              "key": "d3_best",
+              "role": "best"
+            },
+            {
+              "model": "NequIP-OAM-L",
+              "error": 19.052434961914393,
+              "key": "d3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 9.078195649394603,
+          "lines": [
+            {
+              "model": "PET-OMAT-XL",
+              "error": 8.220074703383972,
+              "key": "d4_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 33.115034034091394,
+              "key": "d4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.06,
+      "ymax": 252.25178773443605
+    },
+    {
+      "key": "e",
+      "material": "Metal alloys",
+      "system": "bulk Pt$_3$Co (300 K)",
+      "tiers": [
+        {
+          "mean": 9.576117244258315,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 25.518515110824847,
+              "key": "e1_best",
+              "role": "best"
+            },
+            {
+              "model": "MACE-MP-0",
+              "error": 36.5700637944815,
+              "key": "e1_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 7.221467079951312,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 23.002685122178118,
+              "key": "e2_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v2",
+              "error": 25.09092979191776,
+              "key": "e2_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 7.035515264293848,
+          "lines": [
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 22.7804923864181,
+              "key": "e3_best",
+              "role": "best"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 28.419001610230378,
+              "key": "e3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 7.315876191730474,
+          "lines": [
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 23.862846085959237,
+              "key": "e4_best",
+              "role": "best"
+            },
+            {
+              "model": "UMA-S-P1",
+              "error": 30.47661490102887,
+              "key": "e4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.04,
+      "ymax": 65.72394701108132
+    },
+    {
+      "key": "f",
+      "material": "Metal-water interfaces",
+      "system": "Pt(111) + 24 H$_2$O (380 K)",
+      "tiers": [
+        {
+          "mean": 10.543036538162594,
+          "lines": [
+            {
+              "model": "MACE-MP-0",
+              "error": 7.3054955341999,
+              "key": "f1_best",
+              "role": "best"
+            },
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 13.809955851512528,
+              "key": "f1_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 6.278657455436621,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 5.051613678317813,
+              "key": "f2_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v2",
+              "error": 7.505701232555428,
+              "key": "f2_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 5.332131155233644,
+          "lines": [
+            {
+              "model": "PET-OAM-XL",
+              "error": 4.153578714441046,
+              "key": "f3_best",
+              "role": "best"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 7.1897052238519485,
+              "key": "f3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 6.896126646562083,
+          "lines": [
+            {
+              "model": "PET-OMAT-XL",
+              "error": 4.467578725290403,
+              "key": "f4_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 12.556228401687102,
+              "key": "f4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.2,
+      "ymax": 46.183309614595935
+    },
+    {
+      "key": "g",
+      "material": "Hydrogen",
+      "system": "H (1050 K)",
+      "tiers": [
+        {
+          "mean": 100.0,
+          "lines": []
+        },
+        {
+          "mean": 60.70679059965136,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 21.413581199302726,
+              "key": "g2_best",
+              "role": "best"
+            }
+          ]
+        },
+        {
+          "mean": 42.87697207731354,
+          "lines": [
+            {
+              "model": "PET-OAM-XL",
+              "error": 2.3929427539501096,
+              "key": "g3_best",
+              "role": "best"
+            },
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 27.566202755159917,
+              "key": "g3_worst",
+              "role": "worst"
+            }
+          ]
+        },
+        {
+          "mean": 43.70982525896047,
+          "lines": [
+            {
+              "model": "PET-OMAT-XL",
+              "error": 1.9952643468598799,
+              "key": "g4_best",
+              "role": "best"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 21.356813371397273,
+              "key": "g4_worst",
+              "role": "worst"
+            }
+          ]
+        }
+      ],
+      "xmax": 0.7,
+      "ymax": 7.9893630588000075
+    }
+  ]
+}

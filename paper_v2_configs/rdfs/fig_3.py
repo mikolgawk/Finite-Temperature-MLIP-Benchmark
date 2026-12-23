@@ -495,8 +495,12 @@ def select_system_with_worst_mean_rdf_error(system_list, rdf_csv_dir: Path, rdf_
     return system
 
 
+# Panel titles spell out the class name used in the paper. SYSTEMS keys stay as data labels.
+SYSTEM_TYPE_TITLES = {"Metal dichalcogenides": "Transition metal dichalcogenides"}
+
+
 def build_system_title(system_type: str, system_name: str) -> str:
-    return f"{system_type}\n{system_name}"
+    return f"{SYSTEM_TYPE_TITLES.get(system_type, system_type)}\n{system_name}"
 
 
 def draw_overall_error_plot(ax, overall_df: pd.DataFrame, source=None) -> None:

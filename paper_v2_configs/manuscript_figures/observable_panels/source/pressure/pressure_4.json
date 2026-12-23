@@ -1,0 +1,499 @@
+{
+  "panels": [
+    {
+      "key": "b",
+      "material": "Pure metals",
+      "system": "bulk Cu (1000 K)",
+      "system_id": "bulkCu_1000K_Kapil",
+      "tiers": [
+        {
+          "reference": "b",
+          "mean": 1.0227408494740244,
+          "mean_label": "1.02 GPa",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 0.9396753346113251,
+              "error_label": "0.94 GPa",
+              "key": "b1_best",
+              "role": "best",
+              "model_id": "chgnet"
+            },
+            {
+              "model": "MACE-MP-0",
+              "error": 1.1348923337001968,
+              "error_label": "1.13 GPa",
+              "key": "b1_worst",
+              "role": "worst",
+              "model_id": "mace-mp-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "b",
+          "mean": 0.6779728722172225,
+          "mean_label": "0.68 GPa",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 0.5282112545374145,
+              "error_label": "0.53 GPa",
+              "key": "b2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 0.8277344898970305,
+              "error_label": "0.83 GPa",
+              "key": "b2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "b",
+          "mean": 0.7025376667125605,
+          "mean_label": "0.70 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 0.03735363797448521,
+              "error_label": "0.04 GPa",
+              "key": "b3_best",
+              "role": "best",
+              "model_id": "esen-30m-oam"
+            },
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 1.5935737789638864,
+              "error_label": "1.59 GPa",
+              "key": "b3_worst",
+              "role": "worst",
+              "model_id": "eq-v2-m-omat"
+            }
+          ]
+        },
+        {
+          "reference": "b",
+          "mean": 1.3715713949877504,
+          "mean_label": "1.37 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 0.6197621977671508,
+              "error_label": "0.62 GPa",
+              "key": "b4_best",
+              "role": "best",
+              "model_id": "mace-mh-omat-compile"
+            },
+            {
+              "model": "UMA-M-P1",
+              "error": 2.425415725798864,
+              "error_label": "2.43 GPa",
+              "key": "b4_worst",
+              "role": "worst",
+              "model_id": "uma-m-omat-turbo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "c",
+      "material": "Perovskites",
+      "system": "MAPbBr$_3$ (300 K)",
+      "system_id": "MAPbBr3_300K_Ivor_VASP",
+      "tiers": [
+        {
+          "reference": "c",
+          "mean": 0.16512367543491124,
+          "mean_label": "0.17 GPa",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "MACE-MP-0",
+              "error": 0.07322501869370984,
+              "error_label": "0.07 GPa",
+              "key": "c1_best",
+              "role": "best",
+              "model_id": "mace-mp-0-compile"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 0.3481760954931977,
+              "error_label": "0.35 GPa",
+              "key": "c1_worst",
+              "role": "worst",
+              "model_id": "chgnet"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 0.21138333232231898,
+          "mean_label": "0.21 GPa",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 0.14820271558018114,
+              "error_label": "0.15 GPa",
+              "key": "c2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 0.27456394906445686,
+              "error_label": "0.27 GPa",
+              "key": "c2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 0.19183418920060544,
+          "mean_label": "0.19 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 0.0880489858640795,
+              "error_label": "0.09 GPa",
+              "key": "c3_best",
+              "role": "best",
+              "model_id": "mattersim-v1-5m-compile"
+            },
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 0.3328199741604935,
+              "error_label": "0.33 GPa",
+              "key": "c3_worst",
+              "role": "worst",
+              "model_id": "esen-30m-oam"
+            }
+          ]
+        },
+        {
+          "reference": "c",
+          "mean": 0.2378346403560813,
+          "mean_label": "0.24 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "PET-OMAT-XL",
+              "error": 0.18586424808598861,
+              "error_label": "0.19 GPa",
+              "key": "c4_best",
+              "role": "best",
+              "model_id": "pet-omat-xl-torchscript"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 0.33263600764821344,
+              "error_label": "0.33 GPa",
+              "key": "c4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-direct-omat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "d",
+      "material": "Metal dichalcogenides",
+      "system": "bulk MoS$_2$ (300 K)",
+      "system_id": "bulkMoS2_300K_NO-VdW_J.Kioseoglou_VASP",
+      "tiers": [
+        {
+          "reference": "d",
+          "mean": 0.7064415522610424,
+          "mean_label": "0.71 GPa",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "MACE-MP-0",
+              "error": 0.014130668456260764,
+              "error_label": "0.01 GPa",
+              "key": "d1_best",
+              "role": "best",
+              "model_id": "mace-mp-0-compile"
+            },
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 1.6228400201423705,
+              "error_label": "1.62 GPa",
+              "key": "d1_worst",
+              "role": "worst",
+              "model_id": "grace-mp"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 1.5770995075342897,
+          "mean_label": "1.58 GPa",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 0.40624599139053874,
+              "error_label": "0.41 GPa",
+              "key": "d2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 2.7479530236780407,
+              "error_label": "2.75 GPa",
+              "key": "d2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 0.41676754143607714,
+          "mean_label": "0.42 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 0.03304394505442687,
+              "error_label": "0.03 GPa",
+              "key": "d3_best",
+              "role": "best",
+              "model_id": "esen-30m-oam"
+            },
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 0.8597137423033177,
+              "error_label": "0.86 GPa",
+              "key": "d3_worst",
+              "role": "worst",
+              "model_id": "grace-oam-compiled"
+            }
+          ]
+        },
+        {
+          "reference": "d",
+          "mean": 0.49335710799785776,
+          "mean_label": "0.49 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "UMA-S-P1",
+              "error": 0.0826718643315747,
+              "error_label": "0.08 GPa",
+              "key": "d4_best",
+              "role": "best",
+              "model_id": "uma-s-omat-turbo"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 1.0724020401551742,
+              "error_label": "1.07 GPa",
+              "key": "d4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-direct-omat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e",
+      "material": "Metal alloys",
+      "system": "bulk Pt$_3$Co (300 K)",
+      "system_id": "bulkPt3Co_300K_J.Kioseoglou_VASP",
+      "tiers": [
+        {
+          "reference": "e",
+          "mean": 2.6416464889005207,
+          "mean_label": "2.64 GPa",
+          "n_valid": 3,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 2.1135335960016093,
+              "error_label": "2.11 GPa",
+              "key": "e1_best",
+              "role": "best",
+              "model_id": "grace-mp"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 3.188085083222738,
+              "error_label": "3.19 GPa",
+              "key": "e1_worst",
+              "role": "worst",
+              "model_id": "chgnet"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 5.094840237965636,
+          "mean_label": "5.09 GPa",
+          "n_valid": 2,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 4.785027212753445,
+              "error_label": "4.79 GPa",
+              "key": "e2_best",
+              "role": "best",
+              "model_id": "orb-v2"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 5.404653263177828,
+              "error_label": "5.40 GPa",
+              "key": "e2_worst",
+              "role": "worst",
+              "model_id": "mace-mpa-0-compile"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 4.7201101157781675,
+          "mean_label": "4.72 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "PET-OAM-XL",
+              "error": 4.329477104017924,
+              "error_label": "4.33 GPa",
+              "key": "e3_best",
+              "role": "best",
+              "model_id": "pet-oam-xl-torchscript"
+            },
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 5.820653800925983,
+              "error_label": "5.82 GPa",
+              "key": "e3_worst",
+              "role": "worst",
+              "model_id": "esen-30m-oam"
+            }
+          ]
+        },
+        {
+          "reference": "e",
+          "mean": 15.101494491029024,
+          "mean_label": "15.10 GPa",
+          "n_valid": 6,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 1.3742063377334546,
+              "error_label": "1.37 GPa",
+              "key": "e4_best",
+              "role": "best",
+              "model_id": "mace-mh-omat-compile"
+            },
+            {
+              "model": "UMA-M-P1",
+              "error": 47.480907799902184,
+              "error_label": "47.48 GPa",
+              "key": "e4_worst",
+              "role": "worst",
+              "model_id": "uma-m-omat-turbo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "f",
+      "material": "Hydrogen",
+      "system": "H (1050 K)",
+      "system_id": "H_1050K_Rupp_QE",
+      "tiers": [
+        {
+          "reference": "f",
+          "mean": null,
+          "mean_label": "n/a",
+          "n_valid": 0,
+          "lines": []
+        },
+        {
+          "reference": "f",
+          "mean": 27.300026396847983,
+          "mean_label": "27.30 GPa",
+          "n_valid": 1,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 27.300026396847983,
+              "error_label": "27.30 GPa",
+              "key": "f2_worst",
+              "role": "worst",
+              "model_id": "orb-v2"
+            }
+          ]
+        },
+        {
+          "reference": "f",
+          "mean": 11.93668343776617,
+          "mean_label": "11.94 GPa",
+          "n_valid": 4,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 2.9513920146041244,
+              "error_label": "2.95 GPa",
+              "key": "f3_best",
+              "role": "best",
+              "model_id": "mattersim-v1-5m-compile"
+            },
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 30.853537410215978,
+              "error_label": "30.85 GPa",
+              "key": "f3_worst",
+              "role": "worst",
+              "model_id": "grace-oam-compiled"
+            }
+          ]
+        },
+        {
+          "reference": "f",
+          "mean": 34.35174567526245,
+          "mean_label": "34.35 GPa",
+          "n_valid": 4,
+          "lines": [
+            {
+              "model": "UMA-S-P1",
+              "error": 22.374201794636676,
+              "error_label": "22.37 GPa",
+              "key": "f4_best",
+              "role": "best",
+              "model_id": "uma-s-omat-turbo"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 58.14764952866199,
+              "error_label": "58.15 GPa",
+              "key": "f4_worst",
+              "role": "worst",
+              "model_id": "orb-v3-direct-omat"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

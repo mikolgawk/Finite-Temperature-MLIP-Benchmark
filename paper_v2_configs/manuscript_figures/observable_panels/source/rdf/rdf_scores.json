@@ -1,0 +1,468 @@
+{
+  "panels": [
+    {
+      "group": "Pure metals",
+      "system": "bulkAu_1500K_Kapil",
+      "key": "b",
+      "tiers": [
+        {
+          "mean": 3.8335580890179224,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 0.9836211064525957,
+              "key": "b00"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 7.816562100571018,
+              "key": "b01"
+            }
+          ]
+        },
+        {
+          "mean": 1.4841833823598773,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 2.0117714721197966,
+              "key": "b10"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 2.9293385462013353,
+              "key": "b11"
+            }
+          ]
+        },
+        {
+          "mean": 1.6039441429782226,
+          "lines": [
+            {
+              "model": "PET-OAM-XL",
+              "error": 1.3960230612355689,
+              "key": "b20"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 4.950952417468745,
+              "key": "b21"
+            }
+          ]
+        },
+        {
+          "mean": 1.3868654819741737,
+          "lines": [
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 0.7186479437256923,
+              "key": "b30"
+            },
+            {
+              "model": "PET-OMAT-XL",
+              "error": 1.9566515292755666,
+              "key": "b31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Perovskites",
+      "system": "MAPbBr3_300K_Ivor_VASP",
+      "key": "c",
+      "tiers": [
+        {
+          "mean": 12.442791193697898,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 10.955664973486922,
+              "key": "c00"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 12.651904872980479,
+              "key": "c01"
+            }
+          ]
+        },
+        {
+          "mean": 6.414386681472097,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 10.453810140548416,
+              "key": "c10"
+            },
+            {
+              "model": "orb-v2",
+              "error": 11.072332467895066,
+              "key": "c11"
+            }
+          ]
+        },
+        {
+          "mean": 6.415784434989873,
+          "lines": [
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 9.763732805985658,
+              "key": "c20"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 12.432703339346606,
+              "key": "c21"
+            }
+          ]
+        },
+        {
+          "mean": 7.3635829528335774,
+          "lines": [
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 10.003636810997595,
+              "key": "c30"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 14.747577714065413,
+              "key": "c31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Metal dichalcogenides",
+      "system": "TiSe2_400K_Ivor_VASP",
+      "key": "d",
+      "tiers": [
+        {
+          "mean": 13.955144159328901,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 9.954293868638251,
+              "key": "d00"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 23.467574893470882,
+              "key": "d01"
+            }
+          ]
+        },
+        {
+          "mean": 5.964645821098572,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 4.323045848497791,
+              "key": "d10"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 5.0720758269603445,
+              "key": "d11"
+            }
+          ]
+        },
+        {
+          "mean": 3.5856779445620783,
+          "lines": [
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 1.6706769740745748,
+              "key": "d20"
+            },
+            {
+              "model": "eSEN-30M-OAM (eager)",
+              "error": 5.836394207983914,
+              "key": "d21"
+            }
+          ]
+        },
+        {
+          "mean": 3.0735405875096533,
+          "lines": [
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 1.6019703655297015,
+              "key": "d30"
+            },
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 4.09638790082748,
+              "key": "d31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Metal alloys",
+      "system": "bulkCuAu_500K-Artrith_VASP",
+      "key": "e",
+      "tiers": [
+        {
+          "mean": 9.346133830155654,
+          "lines": [
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 21.16436862089045,
+              "key": "e00"
+            },
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 25.736270332467694,
+              "key": "e01"
+            }
+          ]
+        },
+        {
+          "mean": 5.906023814534605,
+          "lines": [
+            {
+              "model": "MACE-MPA-0",
+              "error": 19.799181355843317,
+              "key": "e10"
+            },
+            {
+              "model": "orb-v2",
+              "error": 20.701503679426718,
+              "key": "e11"
+            }
+          ]
+        },
+        {
+          "mean": 5.507044844722787,
+          "lines": [
+            {
+              "model": "NequIP-OAM-L",
+              "error": 18.41049569859522,
+              "key": "e20"
+            },
+            {
+              "model": "MatterSim-v1.0.0-5M",
+              "error": 20.87728049328825,
+              "key": "e21"
+            }
+          ]
+        },
+        {
+          "mean": 6.572975081860906,
+          "lines": [
+            {
+              "model": "UMA-M-P1",
+              "error": 18.69943660782341,
+              "key": "e30"
+            },
+            {
+              "model": "PET-OMAT-XL",
+              "error": 19.754065943027705,
+              "key": "e31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Metal-water interfaces",
+      "system": "Pt111w24H2O_380K_Heenen_VASP",
+      "key": "f",
+      "tiers": [
+        {
+          "mean": 12.303232201196822,
+          "lines": [
+            {
+              "model": "CHGNet (ASE eager)",
+              "error": 5.137777957222658,
+              "key": "f00"
+            },
+            {
+              "model": "GRACE-2L-MPtrj",
+              "error": 25.255664255654114,
+              "key": "f01"
+            }
+          ]
+        },
+        {
+          "mean": 10.261952242945611,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 9.463875145262032,
+              "key": "f10"
+            },
+            {
+              "model": "MACE-MPA-0",
+              "error": 11.060029340629189,
+              "key": "f11"
+            }
+          ]
+        },
+        {
+          "mean": 8.575810555113742,
+          "lines": [
+            {
+              "model": "NequIP-OAM-L",
+              "error": 5.92382184807683,
+              "key": "f20"
+            },
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 12.709074721109697,
+              "key": "f21"
+            }
+          ]
+        },
+        {
+          "mean": 11.28442596582697,
+          "lines": [
+            {
+              "model": "MACE-MH-1-OMAT",
+              "error": 5.686129965234776,
+              "key": "f30"
+            },
+            {
+              "model": "orb-v3-direct-20-omat",
+              "error": 22.410978961662153,
+              "key": "f31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Hydrogen",
+      "system": "H_1050K_Rupp_QE",
+      "key": "g",
+      "tiers": [
+        {
+          "mean": 100.0,
+          "lines": []
+        },
+        {
+          "mean": 73.18537173066571,
+          "lines": [
+            {
+              "model": "orb-v2",
+              "error": 46.3707434613314,
+              "key": "g10"
+            }
+          ]
+        },
+        {
+          "mean": 53.88626857311422,
+          "lines": [
+            {
+              "model": "EquiformerV2 (eager)",
+              "error": 5.537634897569286,
+              "key": "g20"
+            },
+            {
+              "model": "GRACE-2L-OAM-L",
+              "error": 58.289165323895695,
+              "key": "g21"
+            }
+          ]
+        },
+        {
+          "mean": 56.604857161403366,
+          "lines": [
+            {
+              "model": "PET-OMAT-XL",
+              "error": 4.7239820725929125,
+              "key": "g30"
+            },
+            {
+              "model": "orb-v3-conservative-inf-omat",
+              "error": 48.523406441507625,
+              "key": "g31"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tiers": [
+    [
+      {
+        "name": "CHGNet (ASE eager)",
+        "mean": 18.294
+      },
+      {
+        "name": "MACE-MP-0",
+        "mean": 15.18
+      },
+      {
+        "name": "GRACE-2L-MPtrj",
+        "mean": 14.383
+      }
+    ],
+    [
+      {
+        "name": "MACE-MPA-0",
+        "mean": 11.774
+      },
+      {
+        "name": "orb-v2",
+        "mean": 8.539
+      }
+    ],
+    [
+      {
+        "name": "eSEN-30M-OAM (eager)",
+        "mean": 11.381
+      },
+      {
+        "name": "NequIP-OAM-L",
+        "mean": 11.369
+      },
+      {
+        "name": "EquiformerV2 (eager)",
+        "mean": 4.938
+      },
+      {
+        "name": "GRACE-2L-OAM-L",
+        "mean": 8.457
+      },
+      {
+        "name": "MatterSim-v1.0.0-5M",
+        "mean": 8.63
+      },
+      {
+        "name": "PET-OAM-XL",
+        "mean": 4.431
+      }
+    ],
+    [
+      {
+        "name": "orb-v3-conservative-inf-omat",
+        "mean": 7.61
+      },
+      {
+        "name": "orb-v3-direct-20-omat",
+        "mean": 9.038
+      },
+      {
+        "name": "PET-OMAT-XL",
+        "mean": 4.478
+      },
+      {
+        "name": "MACE-MH-1-OMAT",
+        "mean": 11.158
+      },
+      {
+        "name": "UMA-S-P1",
+        "mean": 8.713
+      },
+      {
+        "name": "UMA-M-P1",
+        "mean": 12.913
+      }
+    ]
+  ]
+}

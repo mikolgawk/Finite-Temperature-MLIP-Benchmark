@@ -272,7 +272,11 @@ class PressureFiguresTest(unittest.TestCase):
                 fig = figures[0]
                 titles = [ax.get_title().split("\n")[0]
                           for ax in fig.axes if ax.get_title()]
-                self.assertEqual(titles, [kind for kind, _ in categories])
+                # Headings spell out the class name, while the panel data keep the short key.
+                self.assertEqual(titles, [
+                    "Pure metals", "Perovskites", "Transition metal dichalcogenides",
+                    "Metal alloys", "Hydrogen",
+                ])
                 panels_with_titles = [ax for ax in fig.axes if ax.get_title()]
                 specs = [ax.get_subplotspec().get_topmost_subplotspec()
                          for ax in panels_with_titles]

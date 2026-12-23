@@ -147,6 +147,9 @@ SYSTEM_TYPES = [
     "Hydrogen",
 ]
 
+# Panel titles spell out the class name used in the paper. The keys above stay as data labels.
+SYSTEM_TYPE_TITLES = {"Metal dichalcogenides": "Transition metal dichalcogenides"}
+
 SYSTEMS_BY_TYPE = {
     "Pure metals": [
         "bulkAu_1500K_Kapil",
@@ -992,7 +995,7 @@ def plot_combined(
             ax = tier_axes[tier_idx]
 
             if tier_idx == 0:
-                ax.set_title(f"{system_type}\n{system_display_name}")
+                ax.set_title(f"{SYSTEM_TYPE_TITLES.get(system_type, system_type)}\n{system_display_name}")
                 ax.text(
                     0.02,
                     0.95,

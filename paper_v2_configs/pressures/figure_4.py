@@ -102,6 +102,9 @@ SYSTEMS = {
 
 }
 
+# Panel titles spell out the class name used in the paper. SYSTEMS keys stay as data labels.
+SYSTEM_TYPE_TITLES = {"Metal dichalcogenides": "Transition metal dichalcogenides"}
+
 STRUCTURE_TO_TYPE = {
     structure: system_type
     for system_type, structure_list in SYSTEMS.items()
@@ -675,7 +678,10 @@ def plot_combined(
                     segment_ax.stairs(density, edges, linewidth=1.5, **style)
 
             if tier_idx == 0:
-                ax.set_title(f"{system_type}\n{format_system_name(representative_system)}")
+                ax.set_title(
+                    f"{SYSTEM_TYPE_TITLES.get(system_type, system_type)}\n"
+                    f"{format_system_name(representative_system)}"
+                )
                 axes[0].text(
                     0.02,
                     0.95,
