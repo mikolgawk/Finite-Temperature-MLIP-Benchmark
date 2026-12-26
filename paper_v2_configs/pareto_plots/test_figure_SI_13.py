@@ -22,7 +22,7 @@ class FigureSI13Tests(unittest.TestCase):
             with self.subTest(times=times), tempfile.TemporaryDirectory() as directory:
                 frame = pd.DataFrame({
                     "model": ["orb-v2", "mace-mp-0", "nequip", "uma-m-omat"],
-                    "mean_time_per_step_ms": times,
+                    "mean_time_per_step_per_atom_us": times,
                     "Combined Error [%]": [29.0, 32.0, 25.0, 23.0],
                 })
                 original = frame.copy(deep=True)
@@ -43,7 +43,7 @@ class FigureSI13Tests(unittest.TestCase):
                 labels = [text for text in ax.texts if isinstance(text, Annotation)]
                 expected = {
                     figure_SI_13.display_name(row.model):
-                    (row.mean_time_per_step_ms, row["Combined Error [%]"])
+                    (row.mean_time_per_step_per_atom_us, row["Combined Error [%]"])
                     for _, row in frame.iterrows()
                 }
                 self.assertEqual({label.get_text() for label in labels}, set(expected))

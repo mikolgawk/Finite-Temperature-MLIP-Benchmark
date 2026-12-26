@@ -3,17 +3,18 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #   "adjustText>=1.3",
+#   "h5py>=3.11",
 #   "matplotlib>=3.9",
 #   "numpy>=1.26",
 #   "pandas>=2.2",
 #   "seaborn>=0.13",
 # ]
 # ///
-"""Plot Pareto front for average RDF/VDOS/pressure error vs MD step time.
+"""Plot Pareto front for average RDF/VDOS/pressure error vs MD step time per atom.
 
 Objectives:
 - minimize average RDF/VDOS/pressure error [%]
-- minimize mean MD time per step [ms]
+- minimize mean MD time per step per atom [µs]
 
 Definitions:
     E_RDF  = RDF error [%]
@@ -34,7 +35,7 @@ Use --data-only to export the model metrics and frontier without plotting.
 from __future__ import annotations
 
 import argparse
-from _figure_data import pressure_path, require_vdos_metrics_file, vdos_metrics_path
+from _figure_data import load_si18_rdf_vdos_metrics, pressure_path, require_vdos_metrics_file, vdos_metrics_path
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -49,10 +50,10 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
-from md_success import torchsim_md_succeeded
-from metric_sources import cohort_timing_files, source_from_path
-from paper_models import filter_paper_models, include_paper_model
-from system_filters import add_molecular_crystal_option, include_system, filter_pressure_systems
+from metric_sources import source_from_path
+from paper_models import filter_paper_models
+from system_filters import add_molecular_crystal_option, filter_pressure_systems, is_metal_water_interface
+from pareto_timing import COST_COLUMN, COST_LABEL, atom_count, mean_timings
 from correlation_labels import inward_label_offset, position_model_labels
 
 
@@ -315,40 +316,12 @@ def compute_combined_error(df: pd.DataFrame) -> pd.Series:
 	) / 3.0
 
 
-def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
-	"""Average completed MD timings over systems, retaining native provenance."""
-	if not timings_dir.is_dir():
-		raise FileNotFoundError(f"Timing directory does not exist: {timings_dir}")
-	model_timings: dict[str, list[float]] = {}
-	paths = cohort_timing_files(timings_dir)
-	all_systems = {path.parent for path in paths if include_system(path.parent.name, include_molecular_crystals)}
-	for system_dir in sorted(all_systems):
-		for csv_path in paths:
-			if csv_path.parent != system_dir:
-				continue
-			trajectory = csv_path.with_name(f"nvt_{csv_path.stem.removeprefix('md_timing_')}.h5")
-			if not torchsim_md_succeeded(trajectory):
-				continue
-			model_name = metric_model_key(csv_path.stem.removeprefix("md_timing_"))
-			if not include_paper_model(model_name, source_from_path(timings_dir)):
-				continue
-			try:
-				df = pd.read_csv(csv_path)
-				if len(df) != 1:
-					continue
-				sps = float(df["seconds_per_step"].iloc[0])
-				if not np.isfinite(sps) or sps <= 0:
-					continue
-				model_timings.setdefault(model_name, []).append(sps)
-			except Exception:
-				pass
-	rows = [
-		{"model": m, "mean_time_per_step_ms": float(np.mean(vals)) * 1000}
-		for m, vals in model_timings.items()
-	]
-	if not rows:
-		raise ValueError(f"No valid md_timing_*.csv files found under {timings_dir}")
-	return pd.DataFrame(rows)
+def load_model_avg_timings(
+	timings_dir: Path, include_molecular_crystals: bool = False, *, exclude_pt_water: bool = False,
+) -> pd.DataFrame:
+	return mean_timings(
+		timings_dir, metric_model_key, include_molecular_crystals, exclude_pt_water=exclude_pt_water,
+	)
 
 
 def apply_matched_runner_timings(
@@ -383,25 +356,33 @@ def apply_matched_runner_timings(
 				raise ValueError(f"Ambiguous timing configuration for {source}: {row['model']}")
 			keys.at[index] = next(iter(candidates))
 	shared = set(keys[frame["dataset"].eq(TORCHSIM_SOURCE)]) & set(keys[frame["dataset"].eq(ASE_SOURCE)])
-	paired, summary = compare_timings(observations[TORCHSIM_SOURCE], observations[ASE_SOURCE])
-	summary = summary.set_index("model")
-	matched_systems = paired.groupby("model")["system"].agg(lambda values: ";".join(sorted(values)))
+	paired, _ = compare_timings(observations[TORCHSIM_SOURCE], observations[ASE_SOURCE])
+	excluded = paired["system"].map(is_metal_water_interface).astype(bool)
+	paired = paired.loc[paired["model"].isin(shared) & ~excluded].copy()
+	for runner in ("torchsim", "ase"):
+		paired[f"{runner}_atoms"] = paired[f"timing_file_{runner}"].map(lambda path: atom_count(Path(path)))
+	if not paired["torchsim_atoms"].equals(paired["ase_atoms"]):
+		raise ValueError("Matched TorchSim and ASE workloads must have the same atom counts")
 	out = frame.copy()
-	out["n_timing_systems"] = pd.Series(pd.NA, index=out.index, dtype="Int64")
-	out["timing_systems"] = ""
+	if "n_timing_systems" not in out:
+		out["n_timing_systems"] = pd.Series(pd.NA, index=out.index, dtype="Int64")
+		out["timing_systems"] = ""
 	out["timing_basis"] = "runner-specific"
 	keep = pd.Series(True, index=out.index)
 	for index, row in out.iterrows():
 		key = keys.at[index]
 		if key not in shared:
 			continue
-		if key not in summary.index:
+		workload = paired.loc[paired["model"].eq(key)]
+		if workload.empty:
 			keep.at[index] = False
 			continue
-		column = "torchsim_mean_ms_per_step" if row["dataset"] == TORCHSIM_SOURCE else "ase_mean_ms_per_step"
-		out.at[index, "mean_time_per_step_ms"] = summary.at[key, column]
-		out.at[index, "n_timing_systems"] = summary.at[key, "n_common_systems"]
-		out.at[index, "timing_systems"] = matched_systems.at[key]
+		runner = "torchsim" if row["dataset"] == TORCHSIM_SOURCE else "ase"
+		ms = workload[f"{runner}_ms_per_step"]
+		out.at[index, "mean_time_per_step_ms"] = ms.mean()
+		out.loc[index, COST_COLUMN] = (1e3 * ms / workload[f"{runner}_atoms"]).mean()
+		out.at[index, "n_timing_systems"] = len(workload)
+		out.at[index, "timing_systems"] = ";".join(sorted(workload["system"]))
 		out.at[index, "timing_basis"] = "matched systems"
 	dropped = sorted(set(keys[~keep]))
 	if dropped:
@@ -493,9 +474,16 @@ def load_and_merge(
 	pressure_backend: str | None = None,
 	pressure_mode: str | None = None,
 	include_molecular_crystals: bool = False,
+	exclude_pt_water: bool = False,
 ) -> pd.DataFrame:
-	timings_df = load_model_avg_timings(timings_dir, include_molecular_crystals)
-	if combined_metrics_file is not None:
+	timings_df = load_model_avg_timings(
+		timings_dir, include_molecular_crystals, exclude_pt_water=exclude_pt_water,
+	)
+	if exclude_pt_water:
+		if combined_metrics_file is not None or rdf_metrics_file is None or vdos_metrics_file is None:
+			raise ValueError("SI18 requires per-system RDF and VDOS scores to exclude Pt/water")
+		combined_df = load_si18_rdf_vdos_metrics(rdf_metrics_file, vdos_metrics_file, include_molecular_crystals)
+	elif combined_metrics_file is not None:
 		combined_df = pd.read_csv(combined_metrics_file)
 	else:
 		if rdf_metrics_file is None or vdos_metrics_file is None:
@@ -594,23 +582,27 @@ def load_and_merge(
 		how="inner",
 	)
 
-	merged["mean_time_per_step_ms"] = pd.to_numeric(merged["mean_time_per_step_ms"], errors="coerce")
+	merged[COST_COLUMN] = pd.to_numeric(merged[COST_COLUMN], errors="coerce")
 
-	if rdf_similarity_col is not None:
-		merged["RDF Similarity [%]"] = _as_percent(merged[rdf_similarity_col])
+	if exclude_pt_water:
+		# These per-system inputs already specify percent, even for errors below 1%.
+		merged["RDF Similarity [%]"] = 100.0 - merged["RDF Error [%]"]
 	else:
-		merged["RDF Similarity [%]"] = 100.0 - _as_percent(merged[rdf_error_col])
+		if rdf_similarity_col is not None:
+			merged["RDF Similarity [%]"] = _as_percent(merged[rdf_similarity_col])
+		else:
+			merged["RDF Similarity [%]"] = 100.0 - _as_percent(merged[rdf_error_col])
 
-	if rdf_error_col is not None:
-		merged["RDF Error [%]"] = _as_percent(merged[rdf_error_col])
-	else:
-		merged["RDF Error [%]"] = 100.0 - merged["RDF Similarity [%]"]
+		if rdf_error_col is not None:
+			merged["RDF Error [%]"] = _as_percent(merged[rdf_error_col])
+		else:
+			merged["RDF Error [%]"] = 100.0 - merged["RDF Similarity [%]"]
 
-	merged["VDOS Error [%]"] = _as_percent(merged[vdos_error_col])
+		merged["VDOS Error [%]"] = _as_percent(merged[vdos_error_col])
 
 	merged = merged.dropna(
 		subset=[
-			"mean_time_per_step_ms",
+			COST_COLUMN,
 			"RDF Error [%]",
 			"VDOS Error [%]",
 			"Pressure Error [%]",
@@ -636,7 +628,7 @@ def load_and_merge(
 			f"Pressure Similarity = {row['Pressure Similarity [%]']:.2f}%, "
 			f"Pressure Error = {row['Pressure Error [%]']:.2f}%, "
 				f"Combined Error = {row['Combined Error [%]']:.2f}%, "
-			f"Time per step = {row['mean_time_per_step_ms']:.2f} ms"
+			f"Time per MD step per atom = {row[COST_COLUMN]:.2f} µs"
 		)
 
 	return merged
@@ -644,7 +636,7 @@ def load_and_merge(
 
 def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
 	"""Return mask for non-dominated points for objectives: min time, min combined error."""
-	times = df["mean_time_per_step_ms"].to_numpy()
+	times = df[COST_COLUMN].to_numpy()
 	combined_error = df["Combined Error [%]"].to_numpy()
 
 	n = len(df)
@@ -742,7 +734,7 @@ def plot_pareto(
 	for panel_index, dataset_name in enumerate(datasets):
 		ax = axes[0] if overlay else axes[panel_index]
 		dataset_df = all_df[all_df["dataset"] == dataset_name]
-		pareto_df = dataset_df[is_pareto_optimal(dataset_df)].sort_values("mean_time_per_step_ms")
+		pareto_df = dataset_df[is_pareto_optimal(dataset_df)].sort_values(COST_COLUMN)
 		style_index = {"mlip-trajs-torchsim-accelerated": 0, "mlip-trajs-ase-accelerated": 1}.get(dataset_name, panel_index)
 		marker = ("o", "^", "s", "D")[style_index % 4] if overlay else "o"
 		linestyle = ("-", "--", ":", "-.")[style_index % 4] if overlay else "-"
@@ -752,7 +744,7 @@ def plot_pareto(
 			if tier_df.empty:
 				continue
 			ax.scatter(
-				tier_df["mean_time_per_step_ms"],
+				tier_df[COST_COLUMN],
 				tier_df["Combined Error [%]"],
 				color=TIER_COLORS[tier_name],
 				marker=marker,
@@ -763,7 +755,7 @@ def plot_pareto(
 			)
 
 		ax.scatter(
-			pareto_df["mean_time_per_step_ms"],
+			pareto_df[COST_COLUMN],
 			pareto_df["Combined Error [%]"],
 			facecolors="none",
 			edgecolors="black",
@@ -775,7 +767,7 @@ def plot_pareto(
 			zorder=4,
 		)
 		ax.plot(
-			pareto_df["mean_time_per_step_ms"],
+			pareto_df[COST_COLUMN],
 			pareto_df["Combined Error [%]"],
 			color="black",
 			linestyle=linestyle,
@@ -784,9 +776,9 @@ def plot_pareto(
 			zorder=3,
 		)
 
-		x_vals = dataset_df["mean_time_per_step_ms"].to_numpy()
+		x_vals = dataset_df[COST_COLUMN].to_numpy()
 		y_vals = dataset_df["Combined Error [%]"].to_numpy()
-		axis_times = all_df["mean_time_per_step_ms"].to_numpy() if overlay else x_vals
+		axis_times = all_df[COST_COLUMN].to_numpy() if overlay else x_vals
 		ax.set_xlim(left=0, right=max(1.0, float(np.nanmax(axis_times)) * 1.1))
 		ax.set_ylim(bottom=y_bottom, top=y_top)
 		for xi, yi, model_name in zip(x_vals, y_vals, dataset_df["model"].values):
@@ -804,7 +796,7 @@ def plot_pareto(
 			)
 			label._model_point_label = True
 
-		ax.set_xlabel(r"Mean time per step [ms]", fontsize=font_size)
+		ax.set_xlabel(COST_LABEL, fontsize=font_size)
 		ax.tick_params(axis="both", which="both", labelsize=font_size)
 		ax.xaxis.get_offset_text().set_fontsize(font_size)
 		ax.yaxis.get_offset_text().set_fontsize(font_size)
@@ -859,7 +851,7 @@ def run_pareto_figure(
 	parser = argparse.ArgumentParser(
 		description=(
 			"Plot Pareto front of average RDF/VDOS/pressure error "
-			"vs mean MD step time."
+			"vs mean MD step time per atom."
 		)
 	)
 
@@ -1011,6 +1003,7 @@ def run_pareto_figure(
 				pressure_backend=args.pressure_backend or source_pressure_backend(source),
 				pressure_mode=args.pressure_mode or default_pressure_mode,
 				dataset_label=source,
+				exclude_pt_water=matched_runner_timings,
 				include_molecular_crystals=args.include_molecular_crystals,
 			)
 		)
@@ -1030,12 +1023,12 @@ def run_pareto_figure(
 	output_csv.parent.mkdir(parents=True, exist_ok=True)
 	merged.to_csv(output_csv, index=False)
 	print(f"Saved merged RDF/VDOS/pressure average-error metrics: {output_csv}")
-	frontier = merged.loc[merged["is_pareto"]].sort_values(["dataset", "mean_time_per_step_ms"])
+	frontier = merged.loc[merged["is_pareto"]].sort_values(["dataset", COST_COLUMN])
 	frontier_csv = Path(args.frontier_csv) if args.frontier_csv else output_csv.with_name(f"{figure_name}_frontier.csv")
 	frontier_csv.parent.mkdir(parents=True, exist_ok=True)
 	frontier.to_csv(frontier_csv, index=False)
 	print(f"Saved Pareto frontier: {frontier_csv}")
-	print(frontier[["dataset", "model", "mean_time_per_step_ms", "Combined Error [%]"]].to_string(index=False))
+	print(frontier[["dataset", "model", COST_COLUMN, "Combined Error [%]"]].to_string(index=False))
 	if args.data_only:
 		return
 

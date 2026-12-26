@@ -4,3 +4,21 @@ __pycache__/
 
 # Local tool state
 **/.claude/settings.local.json
+
+# Local manuscript work, presentations and staging areas
+/current_paper/
+/paper/
+/output/
+/tmp/
+/Dynamat v2 AIMD/
+/*.pdf
+/*.pptx
+*.zip
+*:Zone.Identifier
+.pytest_cache/
+.venv/
+
+# Downloaded reference trajectories, generated MD data and evaluation runs
+/paper_v2_configs/data/ref-trajs/*/traj.extxyz
+/paper_v2_configs/data/mlip-trajs-*/
+/paper_v2_configs/data/e-f-predictions-*/

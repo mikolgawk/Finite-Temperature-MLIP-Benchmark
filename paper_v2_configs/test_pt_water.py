@@ -1,4 +1,5 @@
 """CPU regression checks for the shared TorchSim Pt/water path."""
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import tempfile
@@ -27,7 +28,18 @@ class Harmonic:
 
 class PtWaterTests(unittest.TestCase):
     def setUp(self):
-        self.atoms = read(initial_structure(META), index=0)
+        path = initial_structure(META)
+        if path.is_file():
+            self.atoms = read(path, index=0)
+            return
+        # Exercise the same constraint and mass checks without downloading AIMD.
+        from ase import Atoms
+        from ase.constraints import FixAtoms
+        self.atoms = Atoms("H48O24Pt36", cell=[12., 9., 24.], pbc=True)
+        for i in range(108):
+            self.atoms.positions[i] = (1 + 3*(i % 4), 1 + 3*((i // 4) % 3),
+                                       1 + 2*((i // 12 + 3) % 9))
+        self.atoms.set_constraint(FixAtoms(indices=range(72, 84)))
 
     def test_require_real_bottom_layer(self):
         from ase.constraints import FixAtoms
@@ -41,6 +53,7 @@ class PtWaterTests(unittest.TestCase):
         self.assertEqual(apply_reference_settings(self.atoms, "other", {}), [])
         np.testing.assert_array_equal(before, self.atoms.get_masses())
 
+    @unittest.skipUnless(find_spec("torch_sim"), "Requires optional TorchSim MD dependencies")
     def test_thermostat_and_hdf5(self):
         import torch
         import torch_sim as ts

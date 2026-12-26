@@ -166,6 +166,46 @@ def load_vdos(path: Path) -> pd.DataFrame:
     )
 
 
+def load_si18_rdf_vdos_metrics(
+    rdf_summary: Path, vdos_summary: Path, include_molecular_crystals: bool = False,
+) -> pd.DataFrame:
+    """Recompute each runner's SI18 errors without Pt/water, retaining penalties.
+
+    Model summaries include Pt/water. The generated per-system scores are
+    required here, even for failed runs that have no usable timing record.
+    """
+    require_vdos_metrics_file(vdos_summary)
+    rdf = pd.read_csv(rdf_summary)
+    calculator = first_column(rdf, ("Calculator", "model", "calculator"))
+    if calculator is None:
+        raise ValueError(f"No model column in {rdf_summary}")
+    vdos_models = set(pd.read_csv(vdos_summary)["model"].map(model_key))
+    pairs = vdos_summary.with_name("vdos_pair_errors_ev_normalized_same_simulation_length.csv")
+    vdos = filter_pressure_systems(pd.read_csv(pairs), include_molecular_crystals)
+    vdos["model"] = vdos["model"].map(model_key)
+    rows = []
+    for raw_model in rdf[calculator].unique():
+        model = model_key(raw_model)
+        if model not in vdos_models:
+            continue
+        details = rdf_summary.with_name(f"{rdf_summary.stem}_{raw_model}.csv")
+        scores = filter_pressure_systems(pd.read_csv(details), include_molecular_crystals)
+        r = scores.set_index("System")["RDF_Error"]
+        v = vdos.loc[vdos.model.eq(model)].set_index("system")["vdos_error_percent"]
+        if (r.empty or not r.index.is_unique or not v.index.is_unique
+                or set(r.index) != set(v.index) or r.isna().any() or v.isna().any()):
+            raise ValueError(f"SI18 needs matching per-system RDF and VDOS scores for {raw_model}")
+        # The benchmark exports the mean RDF error to three decimal places.
+        rows.append({
+            "model": model,
+            "RDF Error [%]": round(float(r.mean()), 3),
+            "VDOS Error [%]": float(v.mean()),
+        })
+    if not rows:
+        raise ValueError(f"No overlapping models between {rdf_summary} and {vdos_summary}")
+    return pd.DataFrame(rows)
+
+
 def load_pressure(
     path: Path,
     *,

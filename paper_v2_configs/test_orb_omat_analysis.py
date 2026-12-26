@@ -61,7 +61,7 @@ def md_settings(mode: str, suffix: str) -> dict:
 class OrbOmatAnalysisTests(unittest.TestCase):
     def test_v2_orb_v3_runners_and_registries_use_only_omat(self):
         runners = list(ROOT.rglob("*orb_v3*.py"))
-        self.assertEqual(len(runners), 24)
+        self.assertEqual(len(runners), 26)  # Includes both accelerated warm-up runners.
         for runner in runners:
             self.assertIn("_omat", runner.stem, str(runner))
             for node in ast.walk(ast.parse(runner.read_text())):

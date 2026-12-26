@@ -19,6 +19,7 @@ MODEL_LABEL_STYLE = {
 
 def apply_pareto_style(
     ax: Axes, times: np.ndarray, errors: np.ndarray, *, ylabel: str | None = None,
+    xlabel: str = "Mean time per step [ms]",  # retained for vdos_legacy
 ) -> None:
     """Fit all timing points and use the pressure Pareto figure's formatting."""
     times = np.asarray(times, dtype=float)
@@ -34,7 +35,7 @@ def apply_pareto_style(
     lower, upper = float(errors.min()), float(errors.max())
     padding = max((upper - lower) * 0.05, 1e-6)
     ax.set_ylim(lower - padding, upper + padding)
-    ax.set_xlabel("Mean time per step [ms]")
+    ax.set_xlabel(xlabel)
     if ylabel is not None:
         ax.set_ylabel(ylabel)
     ax.ticklabel_format(axis="x", style="plain", useOffset=False)

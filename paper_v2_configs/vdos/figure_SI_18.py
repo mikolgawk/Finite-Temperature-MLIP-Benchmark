@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["adjustText>=1.3", "matplotlib>=3.9", "numpy>=1.26", "pandas>=2.2", "seaborn>=0.13"]
+# dependencies = ["adjustText>=1.3", "h5py>=3.11", "matplotlib>=3.9", "numpy>=1.26", "pandas>=2.2", "seaborn>=0.13"]
 # ///
 """Compare accelerated TorchSim and ASE using refined VDOS for both runners.
 
-RDF, pressure, timings, source substitutions and styling use the original
-Figure 7 helpers, with matching successful timing workloads for shared models.
+Both runners exclude Pt/water from timings and observable errors. Shared
+models use matched successful workloads for the mean step time per atom.
 Both VDOS inputs are required under this directory's results
 root: missing refined results never fall back to the original VDOS analysis.
 ASE UMA-S/M turbo configurations are excluded from this figure only.
@@ -32,6 +32,7 @@ if PARETO_DIR not in sys.path:
     sys.path.append(PARETO_DIR)
 import figure_7 as pareto
 from _figure_data import SI18_EXCLUDED_MODELS
+from pareto_timing import COST_COLUMN
 from system_filters import add_molecular_crystal_option
 
 
@@ -75,6 +76,7 @@ def load_comparison(
             pressure_scale_gpa=10.0,
             clip_pressure_error=True,
             dataset_label=source,
+            exclude_pt_water=True,
             include_molecular_crystals=include_molecular_crystals,
         ))
     merged = pareto.exclude_model_configurations(
@@ -104,12 +106,12 @@ def main(argv: list[str] | None = None) -> None:
     metrics_path = args.output_csv or results / OUTPUT_GROUP / "figure_SI_18_metrics.csv"
     frontier_path = args.frontier_csv or metrics_path.with_name("figure_SI_18_frontier.csv")
     output_path = args.output_file or plots / OUTPUT_GROUP / "figure_SI_18.pdf"
-    frontier = merged.loc[merged["is_pareto"]].sort_values(["dataset", "mean_time_per_step_ms"])
+    frontier = merged.loc[merged["is_pareto"]].sort_values(["dataset", COST_COLUMN])
     for path, table in ((metrics_path, merged), (frontier_path, frontier)):
         path.parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(path, index=False)
         print(f"Saved: {path}")
-    print(frontier[["dataset", "model", "mean_time_per_step_ms", "Combined Error [%]"]].to_string(index=False))
+    print(frontier[["dataset", "model", COST_COLUMN, "Combined Error [%]"]].to_string(index=False))
     if not args.data_only:
         pareto.plot_pareto(
             merged, output_path, layout=args.layout, font_size=FONT_SIZE,

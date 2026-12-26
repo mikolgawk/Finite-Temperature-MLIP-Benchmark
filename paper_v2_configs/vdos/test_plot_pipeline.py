@@ -14,20 +14,13 @@ from unittest.mock import patch
 import pandas as pd
 import matplotlib.pyplot as plt
 
-try:
-    from . import compare_results, figure_5, figure_6, figure_SI_7_8_9, figure_SI_16, figure_SI_18, plot_all, plot_dependent, run_vdos_pipeline, summarize_analysis
-except ImportError:
-    import compare_results
-    import figure_5
-    import figure_6
-    import figure_SI_7_8_9
-    import figure_SI_16
-    import figure_SI_18
-    import plot_all
-    import plot_dependent
-    import run_vdos_pipeline
-    import summarize_analysis
-
+# Use the package name even during top-level test discovery. Both VDOS and
+# pareto_plots provide standalone scripts named plot_all and figure_SI_18.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from vdos import (
+    compare_results, figure_5, figure_6, figure_SI_7_8_9, figure_SI_16,
+    figure_SI_18, plot_all, plot_dependent, run_vdos_pipeline, summarize_analysis,
+)
 import md_success
 
 
@@ -355,6 +348,7 @@ class UpdatedPlotPipelineTest(unittest.TestCase):
                 return pd.DataFrame({
                     "dataset": [source], "model": [MODEL],
                     "mean_time_per_step_ms": [1 if source == ACCELERATED else 2],
+                    "mean_time_per_step_per_atom_us": [10 if source == ACCELERATED else 20],
                     "Combined Error [%]": [10 if source == ACCELERATED else 20],
                 })
 
@@ -379,6 +373,7 @@ class UpdatedPlotPipelineTest(unittest.TestCase):
                 self.assertEqual(call.kwargs["pressure_backend"], "torchsim" if source == ACCELERATED else "ase")
                 self.assertIsNone(call.kwargs["combined_metrics_file"])
                 self.assertTrue(call.kwargs["include_molecular_crystals"])
+                self.assertTrue(call.kwargs["exclude_pt_water"])
             # The ASE point is dominated across runners, but must remain on
             # its own runner's independent frontier.
             self.assertTrue(combined["is_pareto"].all())
@@ -400,7 +395,8 @@ class UpdatedPlotPipelineTest(unittest.TestCase):
             root = Path(folder)
             merged = pd.DataFrame({
                 "dataset": list(figure_SI_18.SOURCES), "model": [MODEL, MODEL],
-                "mean_time_per_step_ms": [1, 2], "Combined Error [%]": [10, 20],
+                "mean_time_per_step_ms": [1, 2], "mean_time_per_step_per_atom_us": [10, 20],
+                "Combined Error [%]": [10, 20],
                 "is_pareto": [True, True],
             })
             with patch.object(figure_SI_18, "load_comparison", return_value=merged) as load:
@@ -414,7 +410,7 @@ class UpdatedPlotPipelineTest(unittest.TestCase):
             plot.assert_not_called()
             output = root / "results" / figure_SI_18.OUTPUT_GROUP
             pd.testing.assert_frame_equal(pd.read_csv(output / "figure_SI_18_metrics.csv"), merged)
-            pd.testing.assert_frame_equal(pd.read_csv(output / "figure_SI_18_frontier.csv"), merged.sort_values(["dataset", "mean_time_per_step_ms"]).reset_index(drop=True))
+            pd.testing.assert_frame_equal(pd.read_csv(output / "figure_SI_18_frontier.csv"), merged.sort_values(["dataset", "mean_time_per_step_per_atom_us"]).reset_index(drop=True))
             self.assertFalse((root / "plots").exists())
 
     def test_si18_keeps_font_size_with_more_room_for_nearby_model_labels(self):
@@ -422,7 +418,8 @@ class UpdatedPlotPipelineTest(unittest.TestCase):
             root = Path(folder)
             merged = pd.DataFrame({
                 "dataset": list(figure_SI_18.SOURCES), "model": [MODEL, MODEL],
-                "mean_time_per_step_ms": [1, 2], "Combined Error [%]": [10, 20],
+                "mean_time_per_step_ms": [1, 2], "mean_time_per_step_per_atom_us": [10, 20],
+                "Combined Error [%]": [10, 20],
                 "is_pareto": [True, True],
             })
             with patch.object(figure_SI_18, "load_comparison", return_value=merged):

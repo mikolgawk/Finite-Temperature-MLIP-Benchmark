@@ -61,7 +61,7 @@ class AseMDInputTests(unittest.TestCase):
         self.assertNotEqual(normalize_display_key("orb-v3-omat-ase"),
                             normalize_display_key("orb-v3-direct-omat-ase"))
         self.assertEqual(display_model_name("nequip-oam-l-force-only-ase"), "NequIP-OAM-L")
-        self.assertEqual(display_model_name("uma-s-omat-turbo-force-only-ase"), "UMA-S-P1 (turbo)")
+        self.assertEqual(display_model_name("uma-s-omat-turbo-force-only-ase"), "UMA-S-P1")
 
     def test_ase_completion_accepts_runner_tag_in_supported_physical_layouts(self):
         for source in (ASE_SOURCE, "mlip-trajs-ase", "mlip-trajs-ase-eager",

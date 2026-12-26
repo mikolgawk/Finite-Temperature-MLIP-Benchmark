@@ -38,7 +38,7 @@ class Figure7ASETests(unittest.TestCase):
         path = directory / f"md_timing_{model}.csv"
         row = {
             "calculator": model.removesuffix("-ase") if "ase" in source else model,
-            "system": system, "n_steps": 100,
+            "system": system, "n_steps": 100, "natoms": 100,
             "seconds_per_step": seconds, "elapsed_seconds": 100 * seconds,
         }
         row.update(fields)
@@ -58,6 +58,13 @@ class Figure7ASETests(unittest.TestCase):
             "backend": "ase" if "ase" in source else "torchsim",
             "mode": "md_accelerated",
         }).to_csv(pressure, index=False)
+        # SI18 recomputes its two observable means from per-system scores.
+        for model, error in zip(models, errors):
+            pd.DataFrame({"System": [METAL], "RDF_Error": [error]}).to_csv(
+                directory / f"rdf_{model}.csv", index=False)
+        pd.DataFrame({
+            "model": models, "system": METAL, "vdos_error_percent": errors,
+        }).to_csv(directory / "vdos_pair_errors_ev_normalized_same_simulation_length.csv", index=False)
         return rdf, vdos, pressure
 
     def merge(self, source, metrics):
@@ -128,8 +135,8 @@ class Figure7ASETests(unittest.TestCase):
     def test_timing_means_weight_systems_equally_and_allow_explicit_crystals(self):
         self.add_run(seconds=0.001, n_steps=10, elapsed_seconds=0.01)
         self.add_run(system="bulkPt3Co_300K", seconds=0.003,
-                     n_steps=1000, elapsed_seconds=3)
-        self.add_run(system=CRYSTAL, seconds=0.005)
+                     n_steps=1000, elapsed_seconds=3, natoms=150)
+        self.add_run(system=CRYSTAL, seconds=0.005, natoms=50)
         directory = self.root / "data" / ASE
         normal = figure_7.load_model_avg_timings(directory)
         included = figure_7.load_model_avg_timings(directory, include_molecular_crystals=True)
@@ -137,6 +144,8 @@ class Figure7ASETests(unittest.TestCase):
         self.assertEqual(len(included), 1)
         self.assertAlmostEqual(normal.mean_time_per_step_ms.iloc[0], 2.0)
         self.assertAlmostEqual(included.mean_time_per_step_ms.iloc[0], 3.0)
+        self.assertAlmostEqual(normal.mean_time_per_step_per_atom_us.iloc[0], (10 + 20) / 2)
+        self.assertAlmostEqual(included.mean_time_per_step_per_atom_us.iloc[0], (10 + 20 + 100) / 3)
 
     def test_native_ase_requires_all_three_errors_and_never_borrows_torchsim_or_eager(self):
         for raw in ("orb-v2-force-only-ase", "mace-mp-0-compile-ase", "nequip-force-only-ase"):

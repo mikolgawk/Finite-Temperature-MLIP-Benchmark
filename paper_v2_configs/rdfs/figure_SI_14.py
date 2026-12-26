@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Plot Pareto front for RDF error vs mean MD step time.
+"""Plot Pareto front for RDF error vs mean MD step time per atom.
 
 Objective:
 - minimize RDF error [%]
-- minimize mean MD step time [ms]
+- minimize mean MD time per step per atom [µs]
 
 Timing observations are read from the ``md_timing_<model>.csv`` files written
-by the MD runners. Valid ``seconds_per_step`` values are averaged over systems
-for each model before they are joined to the source-specific RDF scores.
+by the MD runners. For each model, divide the step time by the number of
+atoms in that run before averaging over systems and joining the RDF scores.
 """
 
 from __future__ import annotations
@@ -26,12 +26,11 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
-from paper_models import filter_paper_models, include_paper_model
+from paper_models import filter_paper_models
+from pareto_timing import COST_COLUMN, COST_LABEL, mean_timings
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
-from md_success import registered_md_failure_reason
-from metric_sources import cohort_timing_files
-from system_filters import add_molecular_crystal_option, include_system
+from system_filters import add_molecular_crystal_option
 
 
 FONT_SIZE = 6
@@ -102,43 +101,7 @@ DEFAULT_OUTPUT_FILE = SCRIPT_DIR / "plots" / "figure_SI_14.pdf"
 
 
 def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
-    """Load valid timing CSVs and return mean MD step time for each model."""
-    if not timings_dir.is_dir():
-        raise FileNotFoundError(f"Timing directory does not exist: {timings_dir}")
-
-    model_timings: dict[str, list[float]] = {}
-    for csv_path in cohort_timing_files(timings_dir):
-        if not include_system(csv_path.parent.name, include_molecular_crystals):
-            continue
-        if registered_md_failure_reason(csv_path):
-            continue
-        model = metric_model_key(csv_path.stem.removeprefix("md_timing_"))
-        if not include_paper_model(model, source=timings_dir):
-            continue
-        try:
-            timing = pd.read_csv(csv_path)
-            if len(timing) != 1 or "seconds_per_step" not in timing.columns:
-                continue
-            seconds_per_step = float(timing["seconds_per_step"].iloc[0])
-            if not np.isfinite(seconds_per_step) or seconds_per_step <= 0.0:
-                continue
-        except Exception:
-            # Empty failure markers and malformed timing files are intentionally
-            # ignored; they contain no meaningful runtime observation.
-            continue
-        model_timings.setdefault(model, []).append(seconds_per_step)
-
-    rows = [
-        {
-            "model": model,
-            "mean_time_per_step_ms": float(np.mean(values)) * 1000.0,
-            "n_timing_systems": len(values),
-        }
-        for model, values in sorted(model_timings.items())
-    ]
-    if not rows:
-        raise ValueError(f"No valid md_timing_*.csv files found under {timings_dir}")
-    return pd.DataFrame(rows)
+    return mean_timings(timings_dir, metric_model_key, include_molecular_crystals)
 
 
 def load_and_merge(timings_dir: Path, rdf_file: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
@@ -169,10 +132,10 @@ def load_and_merge(timings_dir: Path, rdf_file: Path, include_molecular_crystals
         on="model",
         how="inner",
     )
-    merged["mean_time_per_step_ms"] = pd.to_numeric(
-        merged["mean_time_per_step_ms"], errors="coerce"
+    merged[COST_COLUMN] = pd.to_numeric(
+        merged[COST_COLUMN], errors="coerce"
     )
-    merged = merged.dropna(subset=["mean_time_per_step_ms", "RDF Error [%]"]).copy()
+    merged = merged.dropna(subset=[COST_COLUMN, "RDF Error [%]"]).copy()
 
     if merged.empty:
         raise ValueError("No overlapping models between MD timings and RDF scores files.")
@@ -187,7 +150,7 @@ def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
     i is dominated by j if:
       time_j <= time_i and err_j <= err_i and at least one is strict.
     """
-    times = df["mean_time_per_step_ms"].to_numpy()
+    times = df[COST_COLUMN].to_numpy()
     rdf_errors = df["RDF Error [%]"].to_numpy()
     n = len(df)
 
@@ -226,7 +189,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
     all_df = df.copy()
     all_df["tier"] = all_df["model"].map(model_tier)
     pareto_df = df[pareto_mask].copy()
-    pareto_df = pareto_df.sort_values("mean_time_per_step_ms")
+    pareto_df = pareto_df.sort_values(COST_COLUMN)
     pareto_df["tier"] = pareto_df["model"].map(model_tier)
 
     fig, ax = plt.subplots(figsize=FIGURE_SIZE)
@@ -236,7 +199,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
         if tier_df.empty:
             continue
         ax.scatter(
-            tier_df["mean_time_per_step_ms"],
+            tier_df[COST_COLUMN],
             tier_df["RDF Error [%]"],
             color=TIER_COLORS[tier_name],
             alpha=0.9,
@@ -246,7 +209,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
         )
 
     ax.scatter(
-        pareto_df["mean_time_per_step_ms"],
+        pareto_df[COST_COLUMN],
         pareto_df["RDF Error [%]"],
         facecolors="none",
         edgecolors="black",
@@ -258,7 +221,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
     )
 
     ax.plot(
-        pareto_df["mean_time_per_step_ms"],
+        pareto_df[COST_COLUMN],
         pareto_df["RDF Error [%]"],
         color="black",
         linewidth=1.2,
@@ -266,9 +229,9 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
         zorder=3,
     )
 
-    x_vals = all_df["mean_time_per_step_ms"].to_numpy()
+    x_vals = all_df[COST_COLUMN].to_numpy()
     y_vals = all_df["RDF Error [%]"].to_numpy()
-    apply_pareto_style(ax, x_vals, y_vals, ylabel="RDF error [%]")
+    apply_pareto_style(ax, x_vals, y_vals, xlabel=COST_LABEL, ylabel="RDF error [%]")
     for xi, yi, model in zip(x_vals, y_vals, all_df["model"]):
         offset, horizontal, vertical = inward_label_offset(ax, float(xi))
         label = ax.annotate(
@@ -295,7 +258,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, source=None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Plot Pareto front of RDF error vs mean MD step time."
+        description="Plot Pareto front of RDF error vs mean MD step time per atom."
     )
     parser.add_argument(
         "--timings-dir",

@@ -2,6 +2,7 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
+#   "h5py>=3.11",
 #   "matplotlib>=3.9",
 #   "numpy>=1.26",
 #   "pandas>=2.2",

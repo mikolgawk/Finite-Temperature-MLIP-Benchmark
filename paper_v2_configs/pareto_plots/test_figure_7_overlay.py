@@ -26,7 +26,7 @@ class Figure7OverlayTests(unittest.TestCase):
         return pd.concat([
             pd.DataFrame({
                 "model": ["orb-v2", "mace-mp-0-compile", "nequip"],
-                "mean_time_per_step_ms": values[source][0],
+                "mean_time_per_step_per_atom_us": values[source][0],
                 "Combined Error [%]": values[source][1], "dataset": source,
             })
             for source in order

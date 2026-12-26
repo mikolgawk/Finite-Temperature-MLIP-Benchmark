@@ -2,17 +2,18 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
+#   "h5py>=3.11",
 #   "matplotlib>=3.9",
 #   "numpy>=1.26",
 #   "pandas>=2.2",
 #   "seaborn>=0.13",
 # ]
 # ///
-"""Plot Pareto front for VDOS error vs mean MD step time.
+"""Plot Pareto front for VDOS error vs mean MD step time per atom.
 
 Objectives:
 - minimize VDOS error [%]
-- minimize mean MD time per step [ms]
+- minimize mean MD time per step per atom [µs]
 """
 
 # Standalone scripts add the shared v2 helper directory before importing it.
@@ -34,12 +35,11 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
-from paper_models import filter_paper_models, include_paper_model
+from paper_models import filter_paper_models
+from pareto_timing import COST_COLUMN, COST_LABEL, mean_timings
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
-from md_success import registered_md_failure_reason
-from metric_sources import cohort_timing_files
-from system_filters import add_molecular_crystal_option, include_system
+from system_filters import add_molecular_crystal_option
 
 FONT_SIZE = 6
 
@@ -137,36 +137,7 @@ def source_input_paths(source: str) -> tuple[Path, Path]:
 
 
 def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
-    """Return mean MD step time for every model with valid timing CSVs."""
-    if not timings_dir.is_dir():
-        raise FileNotFoundError(f"Timing directory does not exist: {timings_dir}")
-    model_timings: dict[str, list[float]] = {}
-    paths = cohort_timing_files(timings_dir)
-    all_systems = {path.parent for path in paths if include_system(path.parent.name, include_molecular_crystals)}
-    for system_dir in sorted(all_systems):
-        for csv_path in paths:
-            if csv_path.parent != system_dir:
-                continue
-            if registered_md_failure_reason(csv_path):
-                continue
-            model_name = normalize_model_name(csv_path.stem.removeprefix("md_timing_"))
-            if not include_paper_model(model_name, source=timings_dir):
-                continue
-            try:
-                df = pd.read_csv(csv_path)
-                sps = float(df["seconds_per_step"].iloc[0])
-                if not np.isfinite(sps) or sps <= 0.0:
-                    continue
-                model_timings.setdefault(model_name, []).append(sps)
-            except Exception:
-                pass
-    rows = [
-        {"model": m, "mean_time_per_step_ms": float(np.mean(vals)) * 1000}
-        for m, vals in model_timings.items()
-    ]
-    if not rows:
-        raise ValueError(f"No valid md_timing_*.csv files found under {timings_dir}")
-    return pd.DataFrame(rows)
+    return mean_timings(timings_dir, normalize_model_name, include_molecular_crystals)
 
 
 def _pick_first_existing(columns: set[str], candidates: list[str]) -> str | None:
@@ -257,11 +228,11 @@ def load_and_merge(timings_dir: Path, vdos_file: Path, include_molecular_crystal
         how="inner",
     )
 
-    merged["mean_time_per_step_ms"] = pd.to_numeric(
-        merged["mean_time_per_step_ms"], errors="coerce"
+    merged[COST_COLUMN] = pd.to_numeric(
+        merged[COST_COLUMN], errors="coerce"
     )
     merged["VDOS Error [%]"] = pd.to_numeric(merged["VDOS Error [%]"], errors="coerce")
-    merged = merged.dropna(subset=["mean_time_per_step_ms", "VDOS Error [%]"]).copy()
+    merged = merged.dropna(subset=[COST_COLUMN, "VDOS Error [%]"]).copy()
 
     merged = filter_paper_models(merged, source=timings_dir)
     if merged.empty:
@@ -272,7 +243,7 @@ def load_and_merge(timings_dir: Path, vdos_file: Path, include_molecular_crystal
 
 def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
     """Return mask for non-dominated points for objectives (min time, min VDOS error)."""
-    times = df["mean_time_per_step_ms"].to_numpy()
+    times = df[COST_COLUMN].to_numpy()
     vdos_errors = df["VDOS Error [%]"].to_numpy()
     n = len(df)
 
@@ -317,7 +288,7 @@ def plot_pareto(
 
     all_df = df.copy()
     all_df["tier"] = all_df["model"].map(model_tier)
-    pareto_df = df[pareto_mask].copy().sort_values("mean_time_per_step_ms")
+    pareto_df = df[pareto_mask].copy().sort_values(COST_COLUMN)
     pareto_df["tier"] = pareto_df["model"].map(model_tier)
 
     fig, ax = plt.subplots(figsize=FIGURE_SIZE)
@@ -327,7 +298,7 @@ def plot_pareto(
         if tier_df.empty:
             continue
         ax.scatter(
-            tier_df["mean_time_per_step_ms"],
+            tier_df[COST_COLUMN],
             tier_df["VDOS Error [%]"],
             color=TIER_COLORS[tier_name],
             alpha=0.9,
@@ -337,7 +308,7 @@ def plot_pareto(
         )
 
     ax.scatter(
-        pareto_df["mean_time_per_step_ms"],
+        pareto_df[COST_COLUMN],
         pareto_df["VDOS Error [%]"],
         facecolors="none",
         edgecolors="black",
@@ -349,7 +320,7 @@ def plot_pareto(
     )
 
     ax.plot(
-        pareto_df["mean_time_per_step_ms"],
+        pareto_df[COST_COLUMN],
         pareto_df["VDOS Error [%]"],
         color="black",
         linewidth=1.2,
@@ -357,9 +328,9 @@ def plot_pareto(
         zorder=3,
     )
 
-    x_vals = all_df["mean_time_per_step_ms"].to_numpy()
+    x_vals = all_df[COST_COLUMN].to_numpy()
     y_vals = all_df["VDOS Error [%]"].to_numpy()
-    apply_pareto_style(ax, x_vals, y_vals, ylabel="VDOS error [%]")
+    apply_pareto_style(ax, x_vals, y_vals, xlabel=COST_LABEL, ylabel="VDOS error [%]")
     # A fixed location prevents loc="best" from moving the legend between the
     # layout and PDF render passes, which can put it outside the tight crop.
     ax.legend(loc="upper right", frameon=True, fontsize=FONT_SIZE)
@@ -389,7 +360,7 @@ def plot_pareto(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Plot Pareto front of VDOS error vs mean MD step time."
+        description="Plot Pareto front of VDOS error vs mean MD step time per atom."
     )
     parser.add_argument(
         "--source",

@@ -1,7 +1,7 @@
-"""Regenerate SI 18 input CSVs from the 12 Dec 2026 benchmark snapshot, locally or via SSH.
+"""Regenerate SI 18 input CSVs from current or archived V2 results, locally or via SSH.
 
 Run 'python3 build_runner_metrics.py --root /path/to/snapshot/paper_v2_configs', or add
-'--ssh HOST' when the snapshot is on a remote host. The CSVs are written beside this script.
+'--ssh HOST' when the snapshot is on a remote host. Use --output-dir to stage the CSVs separately.
 The SSH mode reads the files in place and writes nothing on the remote host.
 """
 import argparse
@@ -64,7 +64,7 @@ def load(root):
             subdir = "mlip-trajs-ase-eager"
         elif m in ("eq-v2-m-omat","esen-30m-oam"):
             subdir = "mlip-trajs-torchsim-eager"
-        if row["timing_basis"]=="matched systems":
+        if row["timing_basis"]=="matched systems" or row.get("mean_time_per_step_per_atom_us"):
             systems = sorted(row["timing_systems"].split(";"))
             assert len(systems)==int(row["n_timing_systems"])
         else:
@@ -82,8 +82,9 @@ def load(root):
     return atoms, entries
 """
 
-def write_csv(filename, rows):
-    with (DEST/filename).open("w", newline="") as fh:
+def write_csv(filename, rows, dest):
+    dest.mkdir(parents=True, exist_ok=True)
+    with (dest/filename).open("w", newline="") as fh:
         writer = csv.DictWriter(fh,fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
@@ -94,16 +95,22 @@ def dominated(r, candidates, cost):
                and (a[cost] < r[cost] or a[Y] < r[Y]) for a in candidates)
 
 
-def build(atoms, entries):
+def build(atoms, entries, dest=DEST):
     rows, observations = [],[]
     for row, timings, rdf, vd in entries:
         d,m = row["dataset"],row["model"]
         assert set(rdf)==set(vd)==set(atoms)
-        # Validate the complete snapshot before removing Pt/water.
+        # Older full-cell summaries include Pt/water. The current SI18
+        # exporter already removes it from timing and accuracy averages.
+        current = bool(row.get(X))
+        assert (PT in timings) != current, (d, m)
+        score_systems = set(atoms) - ({PT} if current else set())
         assert abs(mean(float(a[0])*1e3 for a in timings.values())-float(row[T]))<1e-8, (d,m)
-        assert abs(round(mean(rdf.values()),3)-float(row["RDF Error [%]"]))<1e-8, (d,m)
-        assert abs(mean(vd.values())-float(row["VDOS Error [%]"]))<1e-8, (d,m)
-        assert PT in timings
+        assert abs(round(mean(rdf[s] for s in score_systems),3)-float(row["RDF Error [%]"]))<1e-8, (d,m)
+        assert abs(mean(vd[s] for s in score_systems)-float(row["VDOS Error [%]"]))<1e-8, (d,m)
+        if current:
+            per_atom = mean(float(pair[0])*1e6/atoms[s] for s, pair in timings.items())
+            assert abs(per_atom - float(row[X])) < 1e-8, (d, m)
         timing_systems=sorted(set(timings)-{PT})
         assert 12<=len(timing_systems)<=13
         obs=[]
@@ -137,17 +144,19 @@ def build(atoms, entries):
         if a["dataset"]==ASE:
             b, = (b for b in rows if b["dataset"]==TORCH and b["model"].replace("-torchscript","")==a["model"])
             assert a["timing_systems"]==b["timing_systems"]
-    write_csv("figure_SI_18_metrics.csv",rows)
-    write_csv("figure_SI_18_timings.csv",observations)
+    write_csv("figure_SI_18_metrics.csv",rows,dest)
+    write_csv("figure_SI_18_timings.csv",observations,dest)
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root",required=True,
                     help="paper_v2_configs directory of the benchmark snapshot, on the --ssh host if given")
     ap.add_argument("--ssh",help="Optional SSH alias for a remote snapshot")
+    ap.add_argument("--output-dir",type=Path,default=DEST,
+                    help="Directory for the two SI18 input tables")
     args=ap.parse_args()
     script=READ+"\nprint(json.dumps(load("+repr(args.root)+")))"
     cmd=["python3","-"]
     if args.ssh:
         cmd=["ssh","-x","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=15",args.ssh]+cmd
-    build(*json.loads(subprocess.run(cmd,input=script,text=True,stdout=subprocess.PIPE,check=True).stdout))
+    build(*json.loads(subprocess.run(cmd,input=script,text=True,stdout=subprocess.PIPE,check=True).stdout), dest=args.output_dir)

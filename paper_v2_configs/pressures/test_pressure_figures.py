@@ -357,7 +357,7 @@ class PressureFiguresTest(unittest.TestCase):
             system_dir = Path(directory) / SYSTEM
             system_dir.mkdir()
             for index in range(16):
-                pd.DataFrame({"seconds_per_step": [0.01], "n_steps": [100]}).to_csv(
+                pd.DataFrame({"seconds_per_step": [0.01], "n_steps": [100], "n_atoms": [200]}).to_csv(
                     system_dir / f"md_timing_model{index}.csv", index=False
                 )
             (system_dir / "md_timing_empty.csv").touch()
@@ -372,6 +372,7 @@ class PressureFiguresTest(unittest.TestCase):
             timings = figure_SI_15.load_model_avg_timings(Path(directory))
             self.assertEqual(len(timings), 16)
             self.assertTrue((timings["mean_time_ms_per_step"] == 10.0).all())
+            self.assertTrue((timings["mean_time_per_step_per_atom_us"] == 50.0).all())
 
 
 if __name__ == "__main__":

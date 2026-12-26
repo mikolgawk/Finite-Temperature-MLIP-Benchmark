@@ -1,6 +1,12 @@
 # Manuscript figures
 
-Two sets of manuscript figures use layouts that the topic directories do not produce. Their pipelines live here. Each subdirectory holds its scripts, inputs and output PDFs, and references nothing outside itself.
+Run this command from the repository root to regenerate the figures below with Python 3.12, Matplotlib 3.11.2 and PyMuPDF 1.26.5. The inline dependencies are managed by uv.
+
+```bash
+uv run --script paper_v2_configs/manuscript_figures/verify_figures.py
+```
+
+The command renders the supplied inputs in a temporary directory. It compares the output with the checked-in figures at 200 dpi and verifies the 109 rows in `pareto_values.csv`. Use `--output-dir output/reproduced` to keep the outputs in a new directory.
 
 | Manuscript figure | Pipeline | File under `<pipeline>/figs_v2_torchsim/` |
 | --- | --- | --- |
@@ -16,12 +22,17 @@ Two sets of manuscript figures use layouts that the topic directories do not pro
 | Fig. S17 | `pareto_per_atom` | `vdos_accelerated/figure_SI_16.pdf` |
 | Fig. S18 | `pareto_per_atom` | `pareto_accelerated/figure_SI_18.pdf` |
 
-The remaining figures generated from this repository come from the topic directories, such as `e_f_rmses`, `pressures`, `vdos` and `pareto_plots`. Those directories also produce earlier layouts of the figures listed above, which the manuscript no longer uses. In particular, `pareto_plots` measures cost per MD step, whereas the manuscript uses the time per MD step per atom.
+The topic directories generate the other benchmark analysis figures and can plot new runs. Their Pareto scripts also use time per MD step per atom. The scripts here preserve the manuscript layout and annotation positions for the submission cohort.
 
-## Inputs
+## Inputs and reproduction
 
-The JSON, NPZ and CSV inputs are frozen extracts of the benchmark results behind the manuscript. The code that extracted them is not included, apart from `pareto_per_atom/source/runner_comparison/build_runner_metrics.py`. The pipelines therefore regenerate the figures from these extracts, not from the trajectories. Metric definitions, eligibility rules and failure penalties are those of the topic directories.
+The supplied JSON, NPZ and CSV files are extracts of the benchmark results. The panel assembly also uses the original vector overview charts for pressure and VDOS. The full MD trajectories are separate. The following guides explain the two ways to reproduce the figures.
 
-## Running
+- [Observable panels](observable_panels/README.md) and [per-atom Pareto plots](pareto_per_atom/README.md) render individual figures from the supplied inputs.
+- [Panel extraction](observable_panels/README.md#rebuilding-the-inputs-from-benchmark-results), [Pareto extraction](pareto_per_atom/README.md#rebuilding-the-inputs-from-benchmark-results) and [runner comparison](pareto_per_atom/source/runner_comparison/README.md) rebuild the plotting data after [generating the benchmark metrics](../../README.md#compute-metrics).
 
-The pipelines need Python 3.12 and Matplotlib 3.11.2, which reproduce the manuscript's font metrics. `observable_panels` also needs PyMuPDF 1.26.5. The commands in each subdirectory's README use `uv` to provide these. Regenerating from the committed inputs reproduces the manuscript PDFs pixel for pixel (compared at 200 dpi).
+The tests use the saved data and small fixtures. They cover the model and system selections, failure penalties, correlations with Matbench scores, and Pareto membership. Run these from the repository root.
+
+```bash
+uv run --no-project --python 3.12 --with pytest --with pandas --with matplotlib --with seaborn --with scipy python -m pytest -q paper_v2_configs/manuscript_figures
+```

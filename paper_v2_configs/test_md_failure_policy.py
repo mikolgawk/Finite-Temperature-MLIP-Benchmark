@@ -187,8 +187,8 @@ class MdFailurePolicyTest(unittest.TestCase):
                     target.mkdir(parents=True, exist_ok=True)
                     (target / f"nvt_{model}.h5").touch()
                     (target / f"md_timing_{model}.csv").write_text(
-                        "calculator,system,n_steps,elapsed_seconds,seconds_per_step\n"
-                        f"{model},{run_system},100,{seconds * 100},{seconds}\n"
+                        "calculator,system,n_steps,elapsed_seconds,seconds_per_step,natoms\n"
+                        f"{model},{run_system},100,{seconds * 100},{seconds},108\n"
                     )
             for loader in loaders:
                 with self.subTest(source=source, loader=loader.__module__):

@@ -149,17 +149,23 @@ uv run --script paper_v2_configs/vdos/run_vdos_pipeline.py \
 uv run --script paper_v2_configs/vdos/figure_SI_18.py
 ```
 
-SI18 reads both accelerated VDOS summaries from `vdos/results/`;
-RDF, pressure and timing inputs retain their runner-specific original paths.
-The TorchSim cohort keeps its existing eager substitutions. Each runner has
-an independent Pareto frontier. For configurations shown in both runners,
-timings are averaged over identical successful system workloads using SI17's
-validation, including matching step counts, time steps and recording intervals.
-The observable errors keep their existing failed-run penalties. Configurations
-shown for only one runner retain their usual cohort timing. The exported
-metrics include the matched system names and counts (`timing_systems` and
-`n_timing_systems`), plus `timing_basis`; shared configurations with no matching
-workloads are omitted.
+SI18 requires the VDOS summaries and per-system pair errors for both accelerated
+runners under `vdos/results/`, the per-model system scores under `rdfs/results/`,
+and the usual pressure and timing files. The comparison excludes Pt/water from
+all timings and observable means. Failed runs retain their observable error
+penalties. The TorchSim cohort keeps its eager substitutions.
+
+For each run, divide the mean time per MD step by the total atom count, then
+average these costs across eligible systems with equal weights. The exported
+`mean_time_per_step_per_atom_us` column defines each runner's Pareto frontier.
+`mean_time_per_step_ms` reports the corresponding whole-cell mean.
+
+Both runners use the same successful systems for shared configurations.
+The SI17 validation matches step counts, time steps and recording intervals.
+Shared configurations with no matching workloads are omitted. Configurations
+shown for only one runner use the successful systems for that runner. The
+exported metrics include `timing_systems`, `n_timing_systems` and `timing_basis`.
+
 The ASE UMA-S-P1 (turbo) and UMA-M-P1 (turbo) configurations are excluded from
 SI18 only; their TorchSim counterparts and all benchmark metrics are retained.
 The comparison is saved under

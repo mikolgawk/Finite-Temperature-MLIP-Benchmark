@@ -1,5 +1,28 @@
 # Finite-Temperature MLIP Benchmark
 
+This repository accompanies the [Dyna-Mat preprint](https://arxiv.org/abs/2607.03433).
+The `v2-submission` tag identifies the code and plotting inputs for the revised
+manuscript. The preprint describes an earlier benchmark cohort.
+
+## Reproduce the manuscript figures
+
+From the repository root, use [uv](https://docs.astral.sh/uv/) to regenerate
+Figs. 3–5, 7, S4, S7 and S14–S18 from the supplied data. No GPU or trajectory
+download is required for this check.
+
+```bash
+uv run --script paper_v2_configs/manuscript_figures/verify_figures.py
+```
+
+The command compares all 11 rendered PDFs at 200 dpi and checks all 109
+Pareto points against the submission snapshot. It uses a temporary directory.
+Add `--output-dir output/reproduced` to retain the results in a new directory.
+The [figure guide](paper_v2_configs/manuscript_figures/README.md) maps paper
+numbers to scripts and explains how to rebuild the inputs from benchmark results.
+The remaining analysis figures use the [standard plotting commands](#generate-plots).
+
+## Set up a benchmark run
+
 Run MD, evaluate energies and forces, compute RDF/pressure/VDOS metrics, and
 plot the results using `paper_v2_configs/`. Run the commands below from the
 repository root. Complete the [requirements and data setup](INFO.md#requirements)
@@ -139,6 +162,15 @@ and computes RDF/VDOS comparisons; it does not launch MD or create plots.
 
 ## Generate plots
 
+These commands plot the results of your own runs. For the submitted layouts
+and frozen data, use [Reproduce the manuscript figures](#reproduce-the-manuscript-figures).
+
+The six accuracy–cost plots use the mean wall-clock time per MD step per atom
+in microseconds. For each successful, physically stable run, divide seconds
+per step by the total atom count and multiply by one million. Average those
+values with equal weight per system. The CSVs also retain whole-cell timings in
+milliseconds. Failure penalties contribute to the accuracy scores.
+
 Once the metric tables are available, run the plotting pipelines:
 
 ```bash
@@ -180,8 +212,10 @@ uv run --script paper_v2_configs/dft_settings_plots/plot_vasp_convergence.py
 ```
 
 SI17 needs completed benchmark workloads for models available in both runners.
-SI18 additionally needs RDF, pressure and VDOS metrics for both accelerated
-sources. See the [analysis guide](INFO.md#analysis-pipeline) and
+SI18 requires per-system RDF and VDOS scores and pressure metrics for both
+accelerated sources. It excludes Pt/water from both timings and errors. The
+shared configurations use matched successful systems for timing. The
+pressure-only Pareto plot also excludes Pt/water from its timings. See the [analysis guide](INFO.md#analysis-pipeline) and
 [VDOS instructions](paper_v2_configs/vdos/README.md) for additional options.
 
 ## Evaluate a new potential
@@ -234,3 +268,11 @@ Once those evaluations exist, run the metric commands with `--model my-model`
 and the appropriate `--source`, then generate plots.
 See the [custom-model guide](INFO.md#evaluating-a-custom-model) for loader
 interfaces and evaluator setup.
+
+## Citation and licence
+
+Use [CITATION.cff](CITATION.cff) to cite the preprint and include the software
+tag or commit used in your analysis. The [MIT licence](LICENSE) covers the
+project's own code and accompanying software documentation. Datasets, figures,
+model weights, pseudopotentials and third-party software retain their respective
+terms. See the [data setup](INFO.md#repository-layout) for reference inputs.

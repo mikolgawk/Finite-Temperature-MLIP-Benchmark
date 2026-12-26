@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["adjustText>=1.3", "matplotlib>=3.9", "numpy>=1.26", "pandas>=2.2", "seaborn>=0.13"]
+# dependencies = ["adjustText>=1.3", "h5py>=3.11", "matplotlib>=3.9", "numpy>=1.26", "pandas>=2.2", "seaborn>=0.13"]
 # ///
 """Replot combined Pareto fronts and observable correlations with updated VDOS.
 

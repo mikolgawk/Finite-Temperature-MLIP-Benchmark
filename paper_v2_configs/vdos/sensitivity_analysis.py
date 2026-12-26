@@ -31,6 +31,7 @@ sys.path.insert(0, str(HERE.parent))
 from metric_sources import cohort_trajectory_path  # noqa: E402
 from md_success import torchsim_md_succeeded  # noqa: E402
 from model_display_names import normalize_display_key  # noqa: E402
+from pareto_timing import COST_COLUMN  # noqa: E402
 
 _SPEC = importlib.util.spec_from_file_location("sensitivity_vdos_core", HERE / "get_normalized_VDOS.py")
 vdos = importlib.util.module_from_spec(_SPEC)
@@ -308,7 +309,7 @@ def export_paper_impact(output_dir: Path, active_results: Path) -> dict:
             variant[["key", "vdos_error_percent"]], on="key", validate="one_to_one",
         ).rename(columns={"vdos_error_percent": "VDOS Error [%]"})
         joined["Combined Error [%]"] = joined[["RDF Error [%]", "VDOS Error [%]", "Pressure Error [%]"]].mean(axis=1)
-        joined["is_pareto"] = pareto_mask(joined.mean_time_per_step_ms, joined["Combined Error [%]"])
+        joined["is_pareto"] = pareto_mask(joined[COST_COLUMN], joined["Combined Error [%]"])
         joined["configuration"] = name
         if name == BASELINE_NAME:
             original = pareto_inputs.set_index("key").reindex(joined.key)

@@ -12,7 +12,7 @@ import pandas as pd
 
 import figure_6
 import figure_SI_7_8_9 as correlations
-import plot_all
+from vdos_legacy import plot_all
 from matbench_scores import matbench_model_key
 
 
@@ -205,7 +205,11 @@ class CorrelationSystemExclusionTest(unittest.TestCase):
                 "trajectory": [f"/old-machine/{system}/traj.extxyz" for system in systems],
                 "force_rmse": [1.0, 100.0, 200.0, 300.0],
             })
-            with patch.object(correlations, "CONFIG_DIR", config_dir):
+            # Keep the audited example independent of the production failure registry.
+            audit = {(source, systems[2], model): "Unstable synthetic run"}
+            with patch.object(correlations, "CONFIG_DIR", config_dir), patch(
+                "md_success.load_failed_md_runs", return_value=audit
+            ):
                 result = correlations.force_rmse_excluding_systems(frame, source, exclude_hydrogen=True)
             self.assertEqual(result.to_dict("records"), [{"calculator": "esen-30m-oam", "force_rmse": 1.0}])
 

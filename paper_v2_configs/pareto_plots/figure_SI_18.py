@@ -3,6 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #   "adjustText>=1.3",
+#   "h5py>=3.11",
 #   "matplotlib>=3.9",
 #   "numpy>=1.26",
 #   "pandas>=2.2",
@@ -11,9 +12,10 @@
 # ///
 """Compare accelerated TorchSim and ASE Pareto fronts on the same axes.
 
-Use each runner's own RDF, refined VDOS and pressure metrics, with independent
-frontiers. Shared configurations use identical successful timing workloads in
-both runners. The TorchSim paper cohort retains its selected eager substitutions.
+Exclude Pt/water from timings and errors in both runners. Per-system RDF and
+VDOS scores retain failed-run penalties. Shared configurations use identical
+successful timing workloads. Divide step time by cell size before averaging
+over systems. The TorchSim paper cohort retains its selected eager substitutions.
 ASE UMA-S/M turbo configurations are excluded from this figure only.
 Use --data-only to export the metrics/frontier CSVs without generating a figure.
 """

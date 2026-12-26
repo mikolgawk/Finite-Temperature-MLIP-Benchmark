@@ -14,3 +14,15 @@ The inputs are from the 12 December 2026 benchmark snapshot. As in the manuscrip
 - Pareto membership is unchanged for each runner separately, with five TorchSim and three ASE points on their respective frontiers.
 
 The CSVs can be regenerated with `python3 build_runner_metrics.py --root /path/to/archived/paper_v2_configs`, adding `--ssh HOST` when the archive is on a remote host. Plotting from the supplied metrics table does not require the archive.
+
+## Regenerate the comparison tables
+
+From the repository root, first generate the accelerated TorchSim and ASE benchmark inputs. Then run the standard S18 exporter and stage the two plotting tables in a new directory.
+
+```sh
+uv run --script paper_v2_configs/pareto_plots/figure_SI_18.py --data-only
+STAGE=$(mktemp -d)
+python3 paper_v2_configs/manuscript_figures/pareto_per_atom/source/runner_comparison/build_runner_metrics.py --root paper_v2_configs --output-dir "$STAGE"
+```
+
+The second command supports both the original snapshot, where the upstream summary included Pt/water, and the current per-atom summary, where it is already excluded. The exporter verifies the timing and error means for the corresponding system selection and checks matched system lists across runners. The current version also verifies the per-atom cost against the upstream summary. If you omit `--output-dir`, the script replaces the two tables beside it.

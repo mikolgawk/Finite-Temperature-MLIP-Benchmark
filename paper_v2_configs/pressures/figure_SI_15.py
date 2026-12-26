@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Plot Pareto front for pressure error vs mean MD step time.
+"""Plot Pareto front for pressure error vs mean MD step time per atom.
 
 Objective:
 - minimize pressure error
-- minimize mean MD time per step [ms]
+- minimize mean MD time per step per atom [µs]
 
 The script supports pressure score CSVs from either:
 1) pressure similarity outputs (percent-based columns), or
@@ -27,12 +27,11 @@ PAPER_V2_CONFIG_DIR = Path(__file__).resolve().parents[1]
 if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name, normalize_display_key
-from paper_models import filter_paper_models, include_paper_model
+from paper_models import filter_paper_models
+from pareto_timing import COST_COLUMN, COST_LABEL, mean_timings
 from correlation_labels import inward_label_offset, position_model_labels
 from pareto_plot_style import FIGURE_SIZE, MODEL_LABEL_STYLE, apply_pareto_style
-from md_success import registered_md_failure_reason
-from metric_sources import cohort_timing_files
-from system_filters import add_molecular_crystal_option, include_pressure_system, filter_pressure_systems
+from system_filters import add_molecular_crystal_option, filter_pressure_systems
 
 
 FONT_SIZE = 6
@@ -131,38 +130,10 @@ def detect_model_column(pressure_df: pd.DataFrame) -> str:
 
 
 def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
-    """Compute mean ms/step per model from valid per-system timing CSVs."""
-    model_timings: dict[str, list[float]] = {}
-    for csv_path in cohort_timing_files(timings_dir):
-        if not include_pressure_system(csv_path.parent.name, include_molecular_crystals):
-            continue
-        if registered_md_failure_reason(csv_path):
-            continue
-        if csv_path.stat().st_size == 0:
-            continue  # Empty files mark failed or interrupted runs.
-        model_name = csv_path.stem.removeprefix("md_timing_")
-        if not include_paper_model(model_name, source=timings_dir):
-            continue
-        try:
-            df = pd.read_csv(csv_path)
-            if df.empty:
-                continue
-            sps = float(df["seconds_per_step"].iloc[0])
-            if not np.isfinite(sps) or sps <= 0:
-                continue
-            if "n_steps" in df:
-                steps = float(df["n_steps"].iloc[0])
-                if not np.isfinite(steps) or steps <= 0:
-                    continue
-            model_timings.setdefault(model_name, []).append(sps)
-        except (ValueError, KeyError, IndexError) as exc:
-            print(f"Warning: could not read {csv_path}: {exc}")
-
-    rows = [
-        {"model": normalize_model_name(name), "mean_time_ms_per_step": np.mean(vals) * 1000}
-        for name, vals in model_timings.items()
-    ]
-    return pd.DataFrame(rows, columns=["model", "mean_time_ms_per_step"])
+    timings = mean_timings(
+        timings_dir, normalize_model_name, include_molecular_crystals, exclude_pt_water=True,
+    )
+    return timings.rename(columns={"mean_time_per_step_ms": "mean_time_ms_per_step"})
 
 
 def load_and_merge(
@@ -186,16 +157,16 @@ def load_and_merge(
     )
 
     merged = pd.merge(
-        timings_df[["model", "mean_time_ms_per_step"]],
+        timings_df,
         pressure_small[["model", pressure_error_col]],
         on="model",
         how="inner",
     )
 
-    merged["mean_time_ms_per_step"] = pd.to_numeric(merged["mean_time_ms_per_step"], errors="coerce")
+    merged[COST_COLUMN] = pd.to_numeric(merged[COST_COLUMN], errors="coerce")
     merged[pressure_error_col] = pd.to_numeric(merged[pressure_error_col], errors="coerce")
 
-    merged = merged.dropna(subset=["mean_time_ms_per_step", pressure_error_col]).copy()
+    merged = merged.dropna(subset=[COST_COLUMN, pressure_error_col]).copy()
     merged = merged.rename(columns={pressure_error_col: "pressure_error"})
 
     merged = filter_paper_models(merged, source=timings_dir)
@@ -216,7 +187,7 @@ def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
     i is dominated by j if:
       time_j <= time_i and err_j <= err_i and at least one is strict.
     """
-    times = df["mean_time_ms_per_step"].to_numpy()
+    times = df[COST_COLUMN].to_numpy()
     pressure_errors = df["pressure_error"].to_numpy()
     n = len(df)
 
@@ -268,7 +239,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
     for ax, dataset_name in zip(axes, datasets):
         dataset_df = all_df[all_df["dataset"] == dataset_name]
         pareto_df = dataset_df[is_pareto_optimal(dataset_df)]
-        pareto_df = pareto_df.sort_values("mean_time_ms_per_step")
+        pareto_df = pareto_df.sort_values(COST_COLUMN)
         if len(datasets) > 1:
             ax.set_title(dataset_name)
 
@@ -277,7 +248,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
             if tier_df.empty:
                 continue
             ax.scatter(
-                tier_df["mean_time_ms_per_step"],
+                tier_df[COST_COLUMN],
                 tier_df["pressure_error"],
                 color=TIER_COLORS[tier_name],
                 alpha=0.9,
@@ -287,7 +258,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
             )
 
         ax.scatter(
-            pareto_df["mean_time_ms_per_step"],
+            pareto_df[COST_COLUMN],
             pareto_df["pressure_error"],
             facecolors="none",
             edgecolors="black",
@@ -298,7 +269,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
             zorder=4,
         )
         ax.plot(
-            pareto_df["mean_time_ms_per_step"],
+            pareto_df[COST_COLUMN],
             pareto_df["pressure_error"],
             color="black",
             linewidth=1.2,
@@ -306,12 +277,12 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
             zorder=3,
         )
 
-        apply_pareto_style(ax, dataset_df["mean_time_ms_per_step"].to_numpy(), y_values)
+        apply_pareto_style(ax, dataset_df[COST_COLUMN].to_numpy(), y_values, xlabel=COST_LABEL)
         for _, row in dataset_df.iterrows():
-            offset, horizontal, vertical = inward_label_offset(ax, float(row["mean_time_ms_per_step"]))
+            offset, horizontal, vertical = inward_label_offset(ax, float(row[COST_COLUMN]))
             label = ax.annotate(
                 display_name(row["model"], row.get("source", dataset_name)),
-                (row["mean_time_ms_per_step"], row["pressure_error"]),
+                (row[COST_COLUMN], row["pressure_error"]),
                 xytext=offset,
                 textcoords="offset points",
                 ha=horizontal,
@@ -335,7 +306,7 @@ def plot_pareto(df: pd.DataFrame, y_axis_label: str, output_file: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Plot Pareto front of pressure error vs mean MD step time."
+        description="Plot Pareto front of pressure error vs mean MD step time per atom."
     )
     parser.add_argument(
         "--timings-dir",

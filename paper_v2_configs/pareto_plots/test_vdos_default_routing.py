@@ -45,6 +45,7 @@ class RefinedVDOSDefaultsTest(unittest.TestCase):
             return pd.DataFrame({
                 "model": ["orb-v2"], "dataset": [source],
                 "mean_time_per_step_ms": [1 if source == TORCHSIM else 2],
+                "mean_time_per_step_per_atom_us": [10 if source == TORCHSIM else 20],
                 "Combined Error [%]": errors["vdos_error_percent"],
             })
 

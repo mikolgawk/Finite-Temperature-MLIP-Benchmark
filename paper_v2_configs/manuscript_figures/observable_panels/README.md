@@ -31,6 +31,30 @@ uv run --no-project --python 3.12 --with pymupdf==1.26.5 python source/assemble_
 - `source/pressure/` and `source/vdos/`: the selected systems, models, errors and curves for Figs. 4, S7 and 5.
 - `originals/`: the overview charts as produced by the topic directories. For Figs. 4, 5 and S7 their vector content is kept unchanged. `plot_rdf.py` re-renders the Fig. 3 overview, and `assemble_panels.py` checks it against the original.
 
+## Rebuilding the inputs from benchmark results
+
+The plotting commands above work with the included data. To audit the source tables and curves, run the following commands here after the [benchmark metric pipeline](../../../README.md#compute-metrics). Set `ROOT` to the archive's `paper_v2_configs` directory or leave the default for results in this checkout.
+
+```sh
+ROOT=../..
+STAGE=$(mktemp -d)
+uv run --script build_panel_inputs.py --root "$ROOT" --output-dir "$STAGE" --check
+```
+
+The script writes to an empty staging directory. It leaves the checked-in inputs and figures unchanged. The optional `--check` compares all ten generated CSV, JSON and NPZ files against the manuscript inputs, allowing floating-point roundoff. Repeat `--metric rdf`, `--metric pressure` or `--metric vdos` to select a subset. Use the manuscript snapshot for this comparison. The plot layouts use specific axis bounds, system titles and overview charts.
+
+The extractor uses the accelerated TorchSim analysis cohort. Its inputs are as follows.
+
+- **RDF** uses the overall and per-model error tables and the saved 500-bin curves under `rdfs/results/mlip-trajs-torchsim-accelerated/`.
+- **VDOS** uses the pairwise error table and the saved spectra under `vdos/results/mlip-trajs-torchsim-accelerated/`. The script resolves archived spectrum paths relative to the local results directory.
+- **Pressure** uses `pressures/results/mlip-trajs-torchsim-accelerated/model_pressure_error_metric.csv`, model and reference per-frame files, and the matching HDF5 files and timing records under `data/`. Keep the eager TorchSim and ASE inputs for the models that use them. The readers use those files to check completion and exclude failed runs.
+
+The tests reconstruct the RDF and VDOS result layouts with the 238 model–system scores in the Pareto inputs and the selected curves archived here. They exercise the pressure readers with synthetic per-frame data, including an unstable run and a disjoint distribution.
+
+```sh
+uv run --no-project --python 3.12 --with pandas --with matplotlib --with seaborn --with scipy python -m unittest test_build_panel_inputs
+```
+
 ## Layout
 
 The panel letters sit beside the class headings. The black curve shows the reference. Model curves and tier labels use green, orange, red and blue for Tiers 1 to 4. Solid lines identify the best model and dashed lines the worst, with the same line samples in the shared legend and beside the model names. The model names, errors and tier means appear above each plot. Each figure keeps the page size and typography of the original. `fit_heading` in `source/tier_style.py` keeps a long class heading, such as "Transition metal dichalcogenides", clear of its panel letter. Shorter headings stay centred.

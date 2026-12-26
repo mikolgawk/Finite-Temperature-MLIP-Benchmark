@@ -48,7 +48,7 @@ class AseChgnetCohortTests(unittest.TestCase):
     def test_physical_paths_aliases_completion_and_no_accelerated_fallback(self):
         for name in ("chgnet", "chgnet-force-only", CHGNET, "CHGNet-ase"):
             self.assertEqual(model_trajectory_source(ACCELERATED, name), ASE_EAGER)
-            self.assertEqual(display_model_name(name), "CHGNet")
+            self.assertEqual(display_model_name(name), "CHGNet (ASE eager)")
             self.assertEqual(cohort_trajectory_path(self.data, ACCELERATED, METAL, name),
                              self.data / ASE_DIRECTORY / METAL / f"nvt_{CHGNET}.h5")
         runs = discover_torchsim_md_trajectories(self.data / ACCELERATED)
@@ -149,11 +149,12 @@ class AseChgnetCohortTests(unittest.TestCase):
             rows = module.load_model_avg_timings(self.data / ACCELERATED).set_index("model")
             column = next(name for name in rows if name.startswith("mean_time"))
             self.assertEqual(rows.loc["chgnet", column], 4000.)
+            self.assertEqual(rows.loc["chgnet", "mean_time_per_step_per_atom_us"], 2_000_000.)
         timing = load_module("pareto_plots/plot-model-timings.py")
         rows, _ = timing.read_timing_files(self.data / ACCELERATED, "Accelerated")
         chgnet = rows[rows.model.map(normalize_display_key) == "chgnet"]
         self.assertEqual(chgnet.seconds_per_step.tolist(), [4.])
-        self.assertEqual(chgnet.model_display.tolist(), ["CHGNet"])
+        self.assertEqual(chgnet.model_display.tolist(), ["CHGNet (ASE eager)"])
 
     def test_rdf_vdos_use_ase_positions_velocities_and_record_hydrogen_penalties(self):
         curve = (np.array([0., 1.]), np.array([1., 2.]))

@@ -55,6 +55,7 @@ The main V2 directories are:
 | `vdos/` | Default paper VDOS analysis using mass-weighted Welch velocity spectra, including VDOS-dependent figures and exports. |
 | `vdos_legacy/` | Historical VDOS analysis retained for explicit comparisons. |
 | `pareto_plots/` | Timing, system-size scaling, and combined accuracy/speed plots. |
+| [`manuscript_figures/`](paper_v2_configs/manuscript_figures/README.md) | Revised panel and Pareto layouts, saved inputs and reproducibility checks. |
 
 The V2 calculator catalog contains 17 models: CHGNet, EquiformerV2,
 eSEN-30M-OAM, GRACE-2L-MPtrj, GRACE-2L-OAM-L, MACE-MH-1-OMAT, MACE-MP-0, MACE-MPA-0,
@@ -615,9 +616,19 @@ Native ASE sources are supported by the ordinary refined VDOS plots. The
 TorchSim-only dependent plotting stages are skipped for those sources; use
 `vdos/figure_SI_18.py` to compare the two accelerated runners with
 separate Pareto frontiers. Its two refined VDOS summaries must already exist.
-For each shared configuration, SI18 averages timing over identical successful
-system workloads in both runners; observable errors retain their failure
-penalties. Configurations shown for only one runner keep their cohort timings.
+The standard Pareto plots report microseconds per MD step per atom. They read
+`natoms` or `n_atoms` from the timing CSV, then try the HDF5 atom count or
+the first line of the reference XYZ trajectory. Include all atoms in the cell,
+including constrained Pt atoms. A valid timing without an atom count raises
+an error. The calculation averages per-system costs with equal weights.
+The pressure-only timing excludes Pt/water. CuAu contributes a timing even
+though it lacks reference pressure.
+
+SI18 excludes Pt/water from both the accuracy scores and the timing data.
+It reads per-system RDF and VDOS scores alongside the source summaries.
+For each shared configuration, SI18 averages timings over identical successful
+systems in both runners. Observable errors retain failure penalties.
+Configurations shown for only one runner keep their own eligible systems.
 SI18 excludes ASE UMA-S-P1 and UMA-M-P1 turbo configurations; the corresponding
 TorchSim results and all underlying benchmark metrics are retained.
 

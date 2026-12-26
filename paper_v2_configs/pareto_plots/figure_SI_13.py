@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Plot Pareto front for combined RDF/VDOS/pressure error vs MD step time.
+"""Plot Pareto front for combined RDF/VDOS/pressure error vs MD step time per atom.
 
 Objectives:
 - minimize combined RDF/VDOS/pressure error [%]
-- minimize mean MD time per step [ms]
+- minimize mean MD time per step per atom [µs]
 
 Definitions:
     E_RDF  = RDF error [%]
@@ -46,6 +46,7 @@ if str(PAPER_V2_CONFIG_DIR) not in sys.path:
     sys.path.insert(0, str(PAPER_V2_CONFIG_DIR))
 from model_display_names import MODEL_DISPLAY_NAMES, display_model_name
 from system_filters import add_molecular_crystal_option, filter_pressure_systems
+from pareto_timing import COST_COLUMN, COST_LABEL
 from correlation_labels import inward_label_offset, position_model_labels
 
 
@@ -264,7 +265,7 @@ def compute_combined_error(df: pd.DataFrame) -> pd.Series:
 
 
 def load_model_avg_timings(timings_dir: Path, include_molecular_crystals: bool = False) -> pd.DataFrame:
-	"""Return model-level mean MD step timings from repository timing CSVs."""
+	"""Return model-level mean costs per step and per atom from repository timing CSVs."""
 	return load_repo_timings(timings_dir, include_molecular_crystals)
 
 
@@ -298,7 +299,7 @@ def load_and_merge(
 
 def is_pareto_optimal(df: pd.DataFrame) -> np.ndarray:
 	"""Return mask for non-dominated points for objectives: min time, min combined error."""
-	times = df["mean_time_per_step_ms"].to_numpy()
+	times = df[COST_COLUMN].to_numpy()
 	combined_error = df["Combined Error [%]"].to_numpy()
 
 	n = len(df)
@@ -348,7 +349,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 	all_df = df.copy()
 	all_df["tier"] = all_df["model"].map(model_tier)
 
-	pareto_df = df[pareto_mask].copy().sort_values("mean_time_per_step_ms")
+	pareto_df = df[pareto_mask].copy().sort_values(COST_COLUMN)
 	pareto_df["tier"] = pareto_df["model"].map(model_tier)
 
 	fig, ax = plt.subplots(figsize=(3.53 * 1.5, 3.53 * 1.5))
@@ -360,7 +361,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 			continue
 
 		ax.scatter(
-			tier_df["mean_time_per_step_ms"],
+			tier_df[COST_COLUMN],
 			tier_df["Combined Error [%]"],
 			color=TIER_COLORS[tier_name],
 			alpha=0.9,
@@ -370,7 +371,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 		)
 
 	ax.scatter(
-		pareto_df["mean_time_per_step_ms"],
+		pareto_df[COST_COLUMN],
 		pareto_df["Combined Error [%]"],
 		facecolors="none",
 		edgecolors="black",
@@ -382,7 +383,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 	)
 
 	ax.plot(
-		pareto_df["mean_time_per_step_ms"],
+		pareto_df[COST_COLUMN],
 		pareto_df["Combined Error [%]"],
 		color="black",
 		linewidth=1.2,
@@ -390,7 +391,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 		zorder=3,
 	)
 
-	x_vals = all_df["mean_time_per_step_ms"].to_numpy()
+	x_vals = all_df[COST_COLUMN].to_numpy()
 	y_vals = all_df["Combined Error [%]"].to_numpy()
 	ax.set_xlim(left=0, right=max(1.0, float(np.nanmax(x_vals)) * 1.1))
 	y_min, y_max = float(np.nanmin(y_vals)), float(np.nanmax(y_vals))
@@ -418,7 +419,7 @@ def plot_pareto(df: pd.DataFrame, output_file: Path, *, source: object = None) -
 		)
 		txt._model_point_label = True
 
-	ax.set_xlabel(r"Mean time per step [ms]")
+	ax.set_xlabel(COST_LABEL)
 	ax.set_ylabel(r"$L_{\mathrm{RPV}}$ error [%]")
 	ax.grid(True, linestyle="--", alpha=0.4)
 	ax.legend(loc="best", frameon=True)
@@ -439,7 +440,7 @@ def main() -> None:
 	parser = argparse.ArgumentParser(
 		description=(
 			"Plot Pareto front of combined RDF/VDOS/pressure Lehmer-mean error "
-			"vs mean MD step time."
+			"vs mean MD step time per atom."
 		)
 	)
 	parser.add_argument(

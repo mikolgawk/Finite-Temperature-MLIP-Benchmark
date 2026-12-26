@@ -1,0 +1,50 @@
+cff-version: 1.2.0
+message: "Please cite the Dyna-Mat preprint and identify the software tag or commit used in your analysis."
+type: software
+title: "Dyna-Mat finite-temperature MLIP benchmark"
+authors:
+  - name: Dyna-Mat benchmark contributors
+repository-code: "https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark"
+license: MIT
+version: "v2-submission"
+preferred-citation:
+  type: article
+  title: "Dyna-Mat: End-to-end benchmarking of foundation machine learning interatomic potentials in finite-temperature ensembles"
+  journal: arXiv
+  year: 2026
+  url: "https://arxiv.org/abs/2607.03433"
+  authors:
+    - family-names: Gawkowski
+      given-names: Mikołaj J.
+    - family-names: Artrith
+      given-names: Nongnuch
+    - family-names: Bonfanti
+      given-names: Silvia
+    - family-names: Gangan
+      given-names: Abhijeet Sadashiv
+    - family-names: Heenen
+      given-names: Hendrik H.
+    - family-names: Kioseoglou
+      given-names: Joseph
+    - family-names: Lončarić
+      given-names: Ivor
+    - family-names: Myneni
+      given-names: Hemanadhan
+    - family-names: Riebesell
+      given-names: Janosh
+    - family-names: Rossi
+      given-names: Mariana
+    - family-names: Rupp
+      given-names: Matthias
+    - family-names: Schmidt
+      given-names: Jonathan
+    - family-names: Sharma
+      given-names: Shubham
+    - family-names: Shi
+      given-names: Benjamin X.
+    - family-names: Wadowski
+      given-names: Antoni
+    - family-names: Hörmann
+      given-names: Lukas
+    - family-names: Kapil
+      given-names: Venkat

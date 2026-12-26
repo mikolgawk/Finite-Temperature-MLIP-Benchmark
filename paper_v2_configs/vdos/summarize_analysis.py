@@ -16,8 +16,11 @@ import sys
 import numpy as np
 import pandas as pd
 
-import figure_5 as panels
-import figure_6 as correlations
+if __package__:
+    from . import figure_5 as panels, figure_6 as correlations
+else:
+    import figure_5 as panels
+    import figure_6 as correlations
 from pareto_plots._figure_data import SI18_EXCLUDED_MODELS
 
 
@@ -34,7 +37,7 @@ def ase_comparison_report(results: Path) -> list[str]:
     if not path.is_file():
         return []
     pairs = pd.read_csv(path)
-    failed = pairs.failure_reason.fillna("").ne("")
+    failed = pairs.failure_reason.astype("string").fillna("").ne("")
     lines = ["", "## ASE accelerated VDOS and Figure SI18", "",
              f"Native ASE accelerated VDOS has been recomputed with the same refined "
              f"mass-weighted Welch settings: {pairs.model.nunique()} configurations, "
@@ -48,9 +51,9 @@ def ase_comparison_report(results: Path) -> list[str]:
         metrics = pd.concat([panels.filter_paper_models(frame, source=cohort)
                              for cohort, frame in metrics.groupby("dataset", sort=False)],
                             ignore_index=True)
-        lines += ["Figure SI18 uses refined VDOS for both runners, with the existing "
-                  "runner-specific RDF, pressure and timing inputs. Each runner has an "
-                  "independent Pareto frontier.", "",
+        lines += ["Figure SI18 excludes Pt/water from both runners' timings and errors. "
+                  "Shared models use the same successful systems for mean MD step time "
+                  "per atom. Each runner has an independent Pareto frontier.", "",
                   "| Runner/cohort | Plotted configurations | Pareto configurations |",
                   "|---|---:|---:|"]
         for runner, frame in metrics.groupby("dataset", sort=True):

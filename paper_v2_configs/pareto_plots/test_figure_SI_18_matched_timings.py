@@ -15,6 +15,7 @@ import figure_SI_17 as timing
 COPPER = "bulkCu_1000K_Kapil"
 GOLD = "bulkAu_1500K_Kapil"
 HYDROGEN = "hydrogen_1050K_Cheng"
+PT_WATER = "Pt111w24H2O_380K_Heenen_VASP"
 CRYSTAL = "naphthalene_295K_Sharma_S"
 
 
@@ -36,12 +37,13 @@ class FigureSI18MatchedTimingsTests(unittest.TestCase):
 
     def add_run(self, source, model, system=COPPER, seconds=0.001, steps=100,
                 **fields):
-        folder = self.timings_dirs[source] / system
+        folder = self.root / source / system
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"md_timing_{model}.csv"
         row = {
             "calculator": model.removesuffix("-ase"),
             "system": system,
+            "natoms": 100,
             "n_steps": steps,
             "elapsed_seconds": seconds * steps,
             "seconds_per_step": seconds,
@@ -103,6 +105,84 @@ class FigureSI18MatchedTimingsTests(unittest.TestCase):
         for column in original.columns.difference(["mean_time_per_step_ms"]):
             pd.testing.assert_series_equal(result[column], original[column])
         pd.testing.assert_frame_equal(frame, original)
+
+    def test_cost_averages_normalized_times_and_omits_pt_water_in_both_runners(self):
+        for source in self.timings_dirs:
+            for system, seconds, atoms in ((COPPER, 0.002, 100), (GOLD, 0.012, 300),
+                                           (PT_WATER, 1.0, 400)):
+                self.add_run(source, "orb-v2-force-only", system, seconds, natoms=atoms)
+        result = self.apply(self.metric_frame())
+        self.assertEqual(result["mean_time_per_step_per_atom_us"].tolist(), [30.0, 30.0])
+        self.assertEqual(result["mean_time_per_step_ms"].tolist(), [7.0, 7.0])
+        self.assertEqual(result["n_timing_systems"].tolist(), [2, 2])
+        self.assertFalse(result["timing_systems"].str.contains(PT_WATER).any())
+
+    def test_archived_timings_reproduce_all_runner_costs_and_frontiers(self):
+        archive = (Path(__file__).resolve().parents[1]
+                   / "manuscript_figures/pareto_per_atom/source/runner_comparison")
+        observations = pd.read_csv(archive / "figure_SI_18_timings.csv")
+        expected = pd.read_csv(archive / "figure_SI_18_metrics.csv")
+        self.assertEqual(len(observations), 299)
+        self.assertEqual(len(expected), 24)
+        # Restore the original cohort paths, including borrowed eager timings.
+        for row in observations.itertuples():
+            path = Path(row.timing_source)
+            self.add_run(
+                path.parts[1], path.stem.removeprefix("md_timing_"), row.system,
+                row.time_per_step_ms / 1000, natoms=row.natoms,
+                engine="torchscript" if row.model.startswith("pet-") else row.dataset,
+            )
+        initial = pd.concat([
+            figure_7.load_model_avg_timings(folder, exclude_pt_water=True).assign(dataset=source)
+            for source, folder in self.timings_dirs.items()
+        ], ignore_index=True)
+        key = ["dataset", "model"]
+        timed = self.apply(initial)
+        actual = figure_7.mark_pareto_frontier(timed.merge(
+            expected[key + ["Combined Error [%]"]], on=key, validate="one_to_one",
+        ))
+        columns = ["mean_time_per_step_ms", "mean_time_per_step_per_atom_us",
+                   "timing_systems", "n_timing_systems", "timing_basis", "is_pareto"]
+        pd.testing.assert_frame_equal(
+            actual.set_index(key)[columns].sort_index(),
+            expected.set_index(key)[columns].sort_index(), rtol=1e-10, atol=1e-10,
+        )
+
+    def test_atom_count_mismatch_rejected(self):
+        self.add_run(timing.TORCHSIM_SOURCE, "orb-v2-force-only", natoms=100)
+        self.add_run(timing.ASE_SOURCE, "orb-v2-force-only", natoms=200)
+        with self.assertRaisesRegex(ValueError, "same atom counts"):
+            self.apply(self.metric_frame())
+
+    def test_runner_specific_cost_and_errors_exclude_pt_water_but_keep_failures(self):
+        source = timing.TORCHSIM_SOURCE
+        self.add_run(source, "orb-v2-force-only", seconds=0.002)
+        self.add_run(source, "orb-v2-force-only", system=PT_WATER, seconds=1.0)
+        rdf = self.root / "rdf_similarity_scores_same_simulation_length.csv"
+        vdos = self.root / "vdos_model_mean_ev_normalized_same_simulation_length.csv"
+        pressure = self.root / "pressure.csv"
+        pd.DataFrame({"Calculator": ["orb-v2"], "Mean RDF Error [%]": [40]}).to_csv(rdf, index=False)
+        pd.DataFrame({"model": ["orb-v2"], "vdos_error_percent": [50]}).to_csv(vdos, index=False)
+        pd.DataFrame({"model": ["orb-v2"], "pressure_error_percent": [20]}).to_csv(pressure, index=False)
+        systems = [COPPER, PT_WATER, HYDROGEN]
+        pd.DataFrame({"System": systems, "RDF_Error": [10.1234, 0, 100]}).to_csv(
+            rdf.with_name(f"{rdf.stem}_orb-v2.csv"), index=False)
+        pairs = vdos.with_name("vdos_pair_errors_ev_normalized_same_simulation_length.csv")
+        pd.DataFrame({"model": "orb-v2", "system": systems,
+                      "vdos_error_percent": [30, 0, 100]}).to_csv(pairs, index=False)
+        result = figure_7.load_and_merge(
+            self.timings_dirs[source], pressure, 10, True, dataset_label=source,
+            rdf_metrics_file=rdf, vdos_metrics_file=vdos, exclude_pt_water=True,
+        ).iloc[0]
+        self.assertEqual(result["mean_time_per_step_per_atom_us"], 20.0)
+        self.assertEqual(result["timing_systems"], COPPER)
+        self.assertAlmostEqual(result["RDF Error [%]"], 55.062)
+        self.assertAlmostEqual(result["VDOS Error [%]"], 65.0)
+        self.assertAlmostEqual(result["Combined Error [%]"], (55.062 + 65 + 20) / 3)
+        # A missing failure penalty must never improve the score silently.
+        pd.read_csv(pairs).iloc[:2].to_csv(pairs, index=False)
+        with self.assertRaisesRegex(ValueError, "matching per-system"):
+            figure_7.load_si18_rdf_vdos_metrics(rdf, vdos)
 
     def test_models_present_in_only_one_plotted_cohort_keep_original_timings(self):
         frame = self.metric_frame(("esen-30m-oam", "orb-v2"))
