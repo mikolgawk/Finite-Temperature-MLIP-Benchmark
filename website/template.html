@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Dyna-Mat benchmark results for 17 machine-learned interatomic potentials on 14 finite-temperature systems.">
   <link rel="canonical" href="https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23182f3a' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23ffc34d' stroke-width='4' d='M2 20h4c4 0 3-13 7-13s3 16 7 16 3-9 7-9h3'/%3E%3C/svg%3E">
   <title>Dyna-Mat benchmark</title>
   <style>/* STYLES */</style>
 </head>
@@ -13,23 +13,38 @@
 <a class="skip" href="#rankings">Skip to results</a>
 <main id="top">
   <header>
-    <h1>Dyna-Mat benchmark</h1>
-    <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
-    <p class="secondary">17 models · 14 systems · <span>6 material classes</span> · <span>300–1,500 K</span></p>
-    <nav class="links" aria-label="Benchmark resources">
-      <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
-      <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
-      <a href="https://doi.org/10.5281/zenodo.25730319">Zenodo data</a>
-      <a href="#plot">Accuracy and cost</a>
-      <a href="#systems">Per-system results</a>
-      <a href="#benchmark">Test your model</a>
-      <a href="#methods">Methods</a>
+    <div class="masthead">
+      <h1><span>Dyna-Mat</span> benchmark</h1>
+      <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
+      <p class="stats"><span>17 models</span> <span>14 systems</span> <span>6 material classes</span> <span>300–1,500 K</span></p>
+      <svg class="waves" aria-hidden="true" viewBox="0 0 352 120" fill="none" stroke-width="8">
+        <path stroke="#d65333" d="M0 78H14C42 78 35 6 80 6S118 63 143 63S163 34 198 34S232 70 258 70S281 53 307 53S329 78 352 78"/>
+        <path stroke="#eca831" d="M0 89H16C52 89 46 17 80 17S106 74 143 74S173 45 198 45S222 81 258 81S289 64 307 64S322 89 352 89"/>
+        <path stroke="#318578" d="M0 100H16C63 100 56 28 80 28S95 85 143 85S182 56 198 56S213 92 258 92S295 75 307 75S317 100 352 100"/>
+        <path stroke="#26465c" d="M0 111H16C75 111 64 39 80 39S87 96 143 96S187 67 198 67S207 103 258 103S298 86 307 86S314 111 352 111"/>
+      </svg>
+    </div>
+    <nav aria-label="Benchmark resources">
+      <div class="links sections">
+        <a href="#plot">Accuracy and cost</a>
+        <a href="#systems">Per-system results</a>
+        <a href="#benchmark">Test your model</a>
+        <a href="#methods">Methods</a>
+      </div>
+      <div class="links sources">
+        <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
+        <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
+        <a href="https://doi.org/10.5281/zenodo.25730319">Zenodo data</a>
+      </div>
     </nav>
   </header>
   <noscript>Enable JavaScript for the interactive tables or <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/main/paper_v2_configs/manuscript_figures/pareto_per_atom/source">download the results</a>.</noscript>
   <div id="results">
     <section id="rankings" aria-labelledby="ranking-title">
-      <h2 id="ranking-title">Model ranking</h2>
+      <div class="ranking-heading">
+        <h2 id="ranking-title">Model ranking</h2>
+        <p class="secondary" id="count" aria-live="polite"></p>
+      </div>
       <p id="scope-note" class="interpretation" aria-live="polite"></p>
       <div class="controls filters">
         <label>Systems <select id="scope"></select></label>
@@ -41,9 +56,8 @@
           <option value="4">Tier 4</option>
         </select></label>
         <label class="mobile-sort">Rank by <select id="mobile-metric"></select></label>
-        <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search by name"></label>
+        <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search"></label>
       </div>
-      <p class="secondary" id="count" aria-live="polite"></p>
       <div class="table-scroll" role="region" aria-label="Model ranking" tabindex="0">
         <table id="rank">
           <caption class="sr-only">Model ranking by selected metric</caption>
@@ -51,7 +65,7 @@
         </table>
       </div>
       <p class="secondary">Select a column heading to sort the table or a model to compare it with another potential.
-        The blue bars show the selected metric relative to its largest value across all 17 models.</p>
+        The segmented bars show the selected metric relative to its largest value across all 17 models.</p>
       <p class="secondary"><strong>Cost</strong> is the mean time per MD step per atom on an NVIDIA RTX A6000.
         Only completed, stable runs contribute to the timing.</p>
       <p class="links"><button id="download">Download ranking (CSV)</button><a href="#methods">How the errors are calculated</a></p>
