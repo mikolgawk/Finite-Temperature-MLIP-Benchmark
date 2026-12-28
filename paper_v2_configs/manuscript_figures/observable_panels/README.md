@@ -33,7 +33,7 @@ uv run --no-project --python 3.12 --with pymupdf==1.26.5 python source/assemble_
 
 ## Rebuilding the inputs from benchmark results
 
-The plotting commands above work with the included data. To audit the source tables and curves, run the following commands here after the [benchmark metric pipeline](../../../README.md#compute-metrics). Set `ROOT` to the archive's `paper_v2_configs` directory or leave the default for results in this checkout.
+The plotting commands above work with the included data. To audit the source tables and curves, run the following commands here after the [benchmark metric pipeline](../../../docs/computing_metrics.md#compute-metrics). Set `ROOT` to the archive's `paper_v2_configs` directory or leave the default for results in this checkout.
 
 ```sh
 ROOT=../..

@@ -14,7 +14,6 @@ The model receives a TorchSim state and must return total ``energy`` and
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib
 import importlib.util
 import json
@@ -30,25 +29,15 @@ from typing import Any
 SCRIPT = Path(__file__).resolve()
 CUSTOM_ROOT = SCRIPT.parent.parent
 REPO_ROOT = CUSTOM_ROOT.parent
+# The standalone wrappers import this module directly from md_eager.
+if not __package__ and str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 DEFAULT_METADATA = REPO_ROOT / "paper_v2_configs/data/ref-trajs/md_metadata.json"
 SEED = 42
 CHAIN_LENGTH = 1
 CHAIN_STEPS = 1
 SY_STEPS = 3
-TIMING_FIELDS = (
-    "calculator",
-    "system",
-    "temperature_K",
-    "n_steps",
-    "time_step_fs",
-    "thermostat",
-    "tau_fs",
-    "record_interval",
-    "elapsed_seconds",
-    "seconds_per_step",
-    "engine",
-    "seed",
-)
 
 
 def parse_model_loader_spec(value: str) -> tuple[str, str]:
@@ -193,13 +182,18 @@ def resolve_init_file(
 def make_integrator(
     torch_sim: Any, thermostat: str, tau_fs: float
 ) -> tuple[Any, dict[str, Any], dict[str, Any]]:
+    # TorchSim 0.5 passes thermostat kwargs through unconverted. Version
+    # 0.6.1 converts ps to internal units for the built-in integrators.
+    tau = tau_fs / 1000.0
+    if getattr(torch_sim, "__version__", "").startswith("0.5."):
+        tau *= torch_sim.units.MetalUnits.time
     if thermostat == "Langevin":
-        return torch_sim.Integrator.nvt_langevin, {}, {"gamma": 1000.0 / tau_fs}
+        return torch_sim.Integrator.nvt_langevin, {}, {"gamma": 1.0 / tau}
     if thermostat == "Nose-Hoover":
         return (
             torch_sim.Integrator.nvt_nose_hoover,
             {
-                "tau": tau_fs / 1000.0,
+                "tau": tau,
                 "chain_length": CHAIN_LENGTH,
                 "chain_steps": CHAIN_STEPS,
                 "sy_steps": SY_STEPS,
@@ -207,11 +201,13 @@ def make_integrator(
             {},
         )
     if thermostat.lower().startswith("velocity"):
-        return torch_sim.Integrator.nvt_vrescale, {}, {"tau": tau_fs / 1000.0}
+        return torch_sim.Integrator.nvt_vrescale, {}, {"tau": tau}
     raise ValueError(f"unsupported thermostat type {thermostat!r}")
 
 
-def validate_model_configuration(model: Any, device: Any, dtype: Any) -> None:
+def validate_model_configuration(
+    model: Any, device: Any, dtype: Any, *, allow_stress: bool = False
+) -> None:
     import torch
 
     if not callable(model):
@@ -228,7 +224,7 @@ def validate_model_configuration(model: Any, device: Any, dtype: Any) -> None:
             f"runner=({device}, {dtype}), model=({model_device}, {model.dtype}); "
             "change --device/--dtype or the model loader"
         )
-    if bool(getattr(model, "compute_stress", False)):
+    if not allow_stress and bool(getattr(model, "compute_stress", False)):
         raise ValueError(
             "production TorchSim model has compute_stress=True; disable stress so "
             "pressure work is not included in MD timings"
@@ -245,8 +241,10 @@ def validate_prediction(result: Any, n_atoms: int) -> None:
         raise ValueError(f"model result is missing keys: {sorted(missing)}")
     energy = result["energy"]
     forces = result["forces"]
-    if not isinstance(energy, torch.Tensor) or energy.numel() != 1:
-        raise ValueError("result['energy'] must be a one-element torch.Tensor")
+    # The trajectory reporter splits along the system dimension. A scalar
+    # contains one element but cannot be split.
+    if not isinstance(energy, torch.Tensor) or not energy.ndim or energy.numel() != 1:
+        raise ValueError("result['energy'] must be a torch.Tensor with shape (1,)")
     if not isinstance(forces, torch.Tensor) or tuple(forces.shape) != (n_atoms, 3):
         raise ValueError(
             f"result['forces'] must have shape ({n_atoms}, 3), got "
@@ -327,86 +325,115 @@ def run_system(
     ref_root: Path,
     device: Any,
     dtype: Any,
+    init_file: Path | None = None,
 ) -> None:
     import torch
     import torch_sim as ts
     from ase.io import read
+
+    from custom_model_evaluation.md_eager._timing import write_timing
+    from custom_model_evaluation.md_eager._validation import (
+        UnstableTrajectory, audit_trajectory, md_settings, run_integration,
+    )
+    from paper_v2_configs.pt_water import initialize_md
 
     out_dir = args.output_root / name
     outputs = prepare_outputs(out_dir, args.model_name, args.force)
     if outputs is None:
         return
     out_h5, temporary_h5, out_csv = outputs
-    init_file = resolve_init_file(name, meta, metadata_file, ref_root)
+    if init_file is None:
+        init_file = resolve_init_file(name, meta, metadata_file, ref_root)
     if not init_file.is_file():
         raise FileNotFoundError(f"initial structure not found: {init_file}")
 
-    temperature_k = float(meta["temperature"])
-    timestep_fs = float(meta["timestep"])
-    tau_fs = float(meta["thermostat_coupling_constant"])
     thermostat = str(meta["thermostat_type"])
-    stride = int(meta.get("position_print_stride") or 1)
-    full_steps = round(float(meta["trajectory_length_ps"]) * 1000.0 / timestep_fs)
-    n_steps = min(full_steps, args.max_steps) if args.max_steps else full_steps
+    temperature_k, timestep_fs, tau_fs, stride, full_steps, n_steps = md_settings(
+        meta, args.max_steps
+    )
     integrator, init_kwargs, step_kwargs = make_integrator(ts, thermostat, tau_fs)
 
     atoms = read(init_file, index=0)
-    state = ts.initialize_state(atoms, device, dtype)
-    state.rng = SEED
+    state, integrator, init_kwargs = initialize_md(
+        atoms, name, meta, device, dtype, SEED, integrator, init_kwargs
+    )
+    fixed = sorted({int(i) for c in atoms.constraints for i in c.get_indices()})
     if not args.no_warmup:
         result = model(state)
         validate_prediction(result, len(atoms))
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
+        del result
+    if ts.__version__.startswith("0.5."):
+        # 0.5.2 ignores state.rng. Its initializer takes seed directly and
+        # its stochastic thermostat steps use the default PyTorch generator.
+        init_kwargs["seed"] = SEED
+        if thermostat != "Nose-Hoover":
+            torch.manual_seed(SEED)
 
     print(
         f"[{args.model_name}] {name}: {len(atoms)} atoms, T={temperature_k:g} K, "
         f"dt={timestep_fs:g} fs, {thermostat} tau={tau_fs:g} fs, "
         f"{n_steps}/{full_steps} steps, stride {stride}"
     )
+    reporter_type = ts.TrajectoryReporter
+    progress = getattr(args, "progress", None)
+    if progress is not None:
+        # integrate supplies a Python step counter on every step, independent of
+        # the HDF5 cadence. Ignore step zero and any forced repeat of the last frame.
+        class ProgressReporter(ts.TrajectoryReporter):
+            _last_progress_step = 0
+
+            def report(self, state, step, **kwargs):
+                result = super().report(state, step, **kwargs)
+                if step > self._last_progress_step:
+                    self._last_progress_step = step
+                    progress(step, n_steps)
+                return result
+
+        reporter_type = ProgressReporter
+
     if device.type == "cuda":
         torch.cuda.synchronize(device)
     start = time.perf_counter()
-    ts.integrate(
-        system=state,
-        model=model,
-        integrator=integrator,
-        n_steps=n_steps,
-        temperature=temperature_k,
-        timestep=timestep_fs / 1000.0,
-        init_kwargs=init_kwargs,
-        trajectory_reporter={
-            "filenames": [str(temporary_h5)],
-            "state_frequency": stride,
-            "state_kwargs": {"save_velocities": True, "save_forces": False},
-        },
-        pbar=not args.no_progress,
-        **step_kwargs,
-    )
+    # Keep TorchSim's standard 10-step property logs. Owning the reporter
+    # lets us close the incomplete HDF5 file even if the integrator fails.
+    with reporter_type(
+        filenames=[str(temporary_h5)],
+        state_frequency=stride,
+        state_kwargs={"save_velocities": True, "save_forces": False},
+        prop_calculators={10: {
+            "potential_energy": lambda state: state.energy,
+            "kinetic_energy": lambda state: ts.calc_kinetic_energy(
+                velocities=state.velocities, masses=state.masses
+            ),
+            "temperature": lambda state: state.calc_temperature(),
+        }},
+    ) as reporter:
+        final = run_integration(
+            ts.integrate,
+            system=state,
+            model=model,
+            integrator=integrator,
+            n_steps=n_steps,
+            temperature=temperature_k,
+            timestep=timestep_fs / 1000.0,
+            init_kwargs=init_kwargs,
+            trajectory_reporter=reporter,
+            pbar=not args.no_progress,
+            **step_kwargs,
+        )
     if device.type == "cuda":
         torch.cuda.synchronize(device)
     elapsed = time.perf_counter() - start
+    if not torch.isfinite(final.energy).all() or not torch.isfinite(final.forces).all():
+        raise UnstableTrajectory("Non-finite final energy or force")
     annotate_and_validate_hdf5(temporary_h5, args.model_name, timestep_fs, stride)
+    audit_trajectory(temporary_h5, n_steps, stride, temperature_k, fixed=fixed)
 
-    with out_csv.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=TIMING_FIELDS)
-        writer.writeheader()
-        writer.writerow(
-            {
-                "calculator": args.model_name,
-                "system": name,
-                "temperature_K": temperature_k,
-                "n_steps": n_steps,
-                "time_step_fs": timestep_fs,
-                "thermostat": thermostat,
-                "tau_fs": tau_fs,
-                "record_interval": stride,
-                "elapsed_seconds": f"{elapsed:.6f}",
-                "seconds_per_step": f"{elapsed / n_steps:.9f}",
-                "engine": args.engine_label,
-                "seed": SEED,
-            }
-        )
+    write_timing(
+        out_csv, calculator=args.model_name, system=name, temperature_k=temperature_k,
+        n_steps=n_steps, timestep_fs=timestep_fs, thermostat=thermostat, tau_fs=tau_fs,
+        stride=stride, elapsed=elapsed, engine=args.engine_label, seed=SEED,
+    )
     temporary_h5.replace(out_h5)
     print(
         f"[{args.model_name}] {name}: saved {out_h5} ({elapsed / n_steps * 1e3:.3f} ms/step)"

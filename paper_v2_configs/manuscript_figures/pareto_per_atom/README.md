@@ -33,7 +33,7 @@ The pressure plot omits Pt/water from its timings. The ASE and TorchSim comparis
 
 ## Rebuilding the inputs from benchmark results
 
-From the repository root, set `ROOT` to a copy of the complete submission results or to your local V2 benchmark after [computing metrics](../../../README.md#compute-metrics).
+From the repository root, set `ROOT` to a copy of the complete submission results or to your local V2 benchmark after [computing metrics](../../../docs/computing_metrics.md#compute-metrics).
 
 ```sh
 ROOT=paper_v2_configs

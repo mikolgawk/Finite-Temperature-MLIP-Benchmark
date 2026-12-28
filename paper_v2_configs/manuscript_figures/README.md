@@ -29,7 +29,7 @@ The topic directories generate the other benchmark analysis figures and can plot
 The supplied JSON, NPZ and CSV files are extracts of the benchmark results. The panel assembly also uses the original vector overview charts for pressure and VDOS. The full MD trajectories are separate. The following guides explain the two ways to reproduce the figures.
 
 - [Observable panels](observable_panels/README.md) and [per-atom Pareto plots](pareto_per_atom/README.md) render individual figures from the supplied inputs.
-- [Panel extraction](observable_panels/README.md#rebuilding-the-inputs-from-benchmark-results), [Pareto extraction](pareto_per_atom/README.md#rebuilding-the-inputs-from-benchmark-results) and [runner comparison](pareto_per_atom/source/runner_comparison/README.md) rebuild the plotting data after [generating the benchmark metrics](../../README.md#compute-metrics).
+- [Panel extraction](observable_panels/README.md#rebuilding-the-inputs-from-benchmark-results), [Pareto extraction](pareto_per_atom/README.md#rebuilding-the-inputs-from-benchmark-results) and [runner comparison](pareto_per_atom/source/runner_comparison/README.md) rebuild the plotting data after [generating the benchmark metrics](../../docs/computing_metrics.md#compute-metrics).
 
 The tests use the saved data and small fixtures. They cover the model and system selections, failure penalties, correlations with Matbench scores, and Pareto membership. Run these from the repository root.
 

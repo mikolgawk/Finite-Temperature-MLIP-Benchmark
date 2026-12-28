@@ -1,0 +1,2 @@
+# Keep the archived QE input in the checkout. The source release links to its publisher.
+/paper_v2_configs/data/Hydrogen_E0/H.pbe-kjpaw_psl.1.0.0.UPF export-ignore

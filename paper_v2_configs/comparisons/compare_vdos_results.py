@@ -18,9 +18,7 @@ from comparison_utils import SOURCE_DIRS, VDOS_SPEC, print_summary, run_comparis
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_LEGACY_DIR = Path(
-    "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/vdos-scripts-final-copy/results"
-)
+DEFAULT_LEGACY_DIR = SCRIPT_DIR.parents[1] / "paper_v1_configs" / "vdos" / "results"
 
 
 def parse_args() -> argparse.Namespace:
@@ -42,7 +40,7 @@ def parse_args() -> argparse.Namespace:
         "--legacy-results-dir",
         type=Path,
         default=DEFAULT_LEGACY_DIR,
-        help="v1 VDOS results directory",
+        help="directory of externally supplied v1 VDOS results (default: paper_v1_configs/vdos/results)",
     )
     parser.add_argument(
         "--output-dir",

@@ -540,8 +540,8 @@ def main() -> None:
 
 	args.results_csv.parent.mkdir(parents=True, exist_ok=True)
 	x_column = X_AXIS_CONFIG[args.x_axis][0]
-	observations.sort_values(["model", "timing_mode", x_column, "system"]).to_csv(
-		args.results_csv, index=False
+	timing_module.write_observations(
+		observations.sort_values(["model", "timing_mode", x_column, "system"]), args.results_csv
 	)
 	for mode_observations, output_png, output_pdf, mode_label, style, mode_skipped in (
 		(

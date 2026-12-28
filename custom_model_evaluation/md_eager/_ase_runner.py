@@ -15,10 +15,11 @@ energy and forces only; use a separate stress-enabled run for pressure.
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib
 import importlib.util
+import inspect
 import json
+import math
 import re
 import sys
 import time
@@ -31,24 +32,14 @@ from typing import Any
 SCRIPT = Path(__file__).resolve()
 CUSTOM_ROOT = SCRIPT.parent.parent
 REPO_ROOT = CUSTOM_ROOT.parent
+# The standalone wrappers import this module directly from md_eager.
+if not __package__ and str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 DEFAULT_METADATA = REPO_ROOT / "paper_v2_configs/data/ref-trajs/md_metadata.json"
 SEED = 42
 CHAIN_LENGTH = 1
 CHAIN_STEPS = 1
-TIMING_FIELDS = (
-    "calculator",
-    "system",
-    "temperature_K",
-    "n_steps",
-    "time_step_fs",
-    "thermostat",
-    "tau_fs",
-    "record_interval",
-    "elapsed_seconds",
-    "seconds_per_step",
-    "engine",
-    "seed",
-)
 
 
 def parse_model_loader_spec(value: str) -> tuple[str, str]:
@@ -187,14 +178,17 @@ def resolve_init_file(
     )
 
 
-def synchronize_accelerator() -> None:
+def synchronize_accelerator(device: Any = None) -> None:
     """Synchronize CUDA when the user model uses PyTorch; otherwise do nothing."""
     try:
         import torch
     except ImportError:
         return
     if torch.cuda.is_available():
-        torch.cuda.synchronize()
+        if str(device).startswith("cuda"):
+            torch.cuda.synchronize(device)
+        elif str(device) != "cpu":
+            torch.cuda.synchronize()
 
 
 def configure_strict_torch_precision() -> None:
@@ -232,7 +226,32 @@ def make_integrator(
             rng=rng,
         )
     if thermostat == "Nose-Hoover":
-        return NoseHooverChainNVT(
+        integrator = NoseHooverChainNVT
+        if atoms.constraints:
+            from ase.constraints import FixAtoms
+            from ase.md.nose_hoover_chain import NoseHooverChainThermostat
+
+            if not all(isinstance(c, FixAtoms) for c in atoms.constraints):
+                raise ValueError("Only FixAtoms constraints are supported for NVT")
+            atoms.set_momenta(atoms.get_momenta(), apply_constraint=True)
+            # Match the paper's CHGNet driver. ASE before 3.30 bypasses
+            # FixAtoms for MD forces and counts frozen atoms in the thermostat.
+            if "num_atoms_global" in inspect.signature(NoseHooverChainThermostat).parameters:
+                class FixedAtomsNVT(NoseHooverChainNVT):
+                    def __init__(self, atoms, *, timestep, **bath):
+                        super().__init__(atoms, timestep=timestep, **bath)
+                        self._thermostat = NoseHooverChainThermostat(
+                            num_atoms_global=atoms.get_number_of_degrees_of_freedom() // 3,
+                            masses=self.masses,
+                            **bath,
+                        )
+
+                    def _get_forces(self):
+                        self._update_atoms()
+                        return self.atoms.get_forces(apply_constraint=True)
+
+                integrator = FixedAtomsNVT
+        return integrator(
             atoms,
             timestep=timestep,
             temperature_K=temperature_k,
@@ -317,7 +336,7 @@ class HDF5TrajectoryWriter:
         self.file.close()
 
 
-def validate_calculator(calculator: Any) -> None:
+def validate_calculator(calculator: Any, *, allow_stress: bool = False) -> None:
     from ase.calculators.calculator import Calculator
 
     if not isinstance(calculator, Calculator):
@@ -328,7 +347,7 @@ def validate_calculator(calculator: Any) -> None:
         raise ValueError(
             f"calculator is missing required properties: {sorted(missing)}"
         )
-    if "stress" in properties:
+    if not allow_stress and "stress" in properties:
         raise ValueError(
             "production calculator advertises stress; provide an energy/force-only "
             "calculator so pressure work is not included in MD timings"
@@ -373,11 +392,18 @@ def run_system(
     calculator: Any,
     metadata_file: Path,
     ref_root: Path,
+    init_file: Path | None = None,
 ) -> None:
     import numpy as np
     from ase.io import read
     from ase.md import MDLogger
     from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
+
+    from custom_model_evaluation.md_eager._timing import write_timing
+    from custom_model_evaluation.md_eager._validation import (
+        UnstableTrajectory, audit_trajectory, md_settings, run_integration,
+    )
+    from paper_v2_configs.pt_water import apply_reference_settings
 
     run_name = f"{args.model_name}-ase"
     out_dir = args.output_root / name
@@ -385,20 +411,21 @@ def run_system(
     if outputs is None:
         return
     out_h5, temporary_h5, out_log, out_csv = outputs
-    init_file = resolve_init_file(name, meta, metadata_file, ref_root)
+    if init_file is None:
+        init_file = resolve_init_file(name, meta, metadata_file, ref_root)
     if not init_file.is_file():
         raise FileNotFoundError(f"initial structure not found: {init_file}")
 
-    temperature_k = float(meta["temperature"])
-    timestep_fs = float(meta["timestep"])
-    tau_fs = float(meta["thermostat_coupling_constant"])
     thermostat = str(meta["thermostat_type"])
-    stride = int(meta.get("position_print_stride") or 1)
+    temperature_k, timestep_fs, tau_fs, stride, full_steps, n_steps = md_settings(
+        meta, args.max_steps
+    )
     energy_stride = int(meta.get("energy_print_stride") or 1)
-    full_steps = round(float(meta["trajectory_length_ps"]) * 1000.0 / timestep_fs)
-    n_steps = min(full_steps, args.max_steps) if args.max_steps else full_steps
+    if energy_stride < 1:
+        raise ValueError("MD energy log stride must be positive")
 
     atoms = read(init_file, index=0)
+    fixed = apply_reference_settings(atoms, name, meta)
     atoms.calc = calculator
     rng = np.random.default_rng(SEED)
     MaxwellBoltzmannDistribution(atoms, temperature_K=temperature_k, rng=rng)
@@ -423,46 +450,45 @@ def run_system(
         temporary_h5, atoms, run_name, timestep_fs, stride
     )
     dynamics.attach(trajectory.write, interval=stride)
-    dynamics.attach(
-        MDLogger(
-            dynamics,
-            atoms,
-            str(out_log),
-            header=True,
-            stress=False,
-            peratom=False,
-            mode="w",
-        ),
-        interval=energy_stride,
+    logger = MDLogger(
+        dynamics, atoms, str(out_log), header=True, stress=False, peratom=False, mode="w"
     )
+    dynamics.attach(logger, interval=energy_stride)
+    progress = getattr(args, "progress", None)
+    if progress is not None:
+        from weakref import proxy
+
+        # Like ASE's MDLogger, avoid keeping the integrator alive through its observer.
+        observed = proxy(dynamics)
+
+        def report_progress():
+            if observed.nsteps:  # The initial frame is not a completed MD step.
+                progress(observed.nsteps, n_steps)
+
+        dynamics.attach(report_progress, interval=1)
+    device = getattr(args, "device", None) or getattr(calculator, "device", None)
     try:
-        synchronize_accelerator()
+        synchronize_accelerator(device)
         start = time.perf_counter()
-        dynamics.run(n_steps)
-        synchronize_accelerator()
+        run_integration(dynamics.run, n_steps)
+        synchronize_accelerator(device)
         elapsed = time.perf_counter() - start
     finally:
         trajectory.close()
+        logger.close()
 
-    with out_csv.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=TIMING_FIELDS)
-        writer.writeheader()
-        writer.writerow(
-            {
-                "calculator": run_name,
-                "system": name,
-                "temperature_K": temperature_k,
-                "n_steps": n_steps,
-                "time_step_fs": timestep_fs,
-                "thermostat": thermostat,
-                "tau_fs": tau_fs,
-                "record_interval": stride,
-                "elapsed_seconds": f"{elapsed:.6f}",
-                "seconds_per_step": f"{elapsed / n_steps:.9f}",
-                "engine": args.engine_label,
-                "seed": SEED,
-            }
-        )
+    # ASE logs energy and temperature separately from the state file.
+    with out_log.open() as handle:
+        next(handle)
+        if any(not math.isfinite(float(x)) for row in handle for x in row.split()):
+            raise UnstableTrajectory("Non-finite energy or temperature in ASE log")
+    audit_trajectory(temporary_h5, n_steps, stride, temperature_k, fixed=fixed)
+
+    write_timing(
+        out_csv, calculator=run_name, system=name, temperature_k=temperature_k,
+        n_steps=n_steps, timestep_fs=timestep_fs, thermostat=thermostat, tau_fs=tau_fs,
+        stride=stride, elapsed=elapsed, engine=args.engine_label, seed=SEED,
+    )
     temporary_h5.replace(out_h5)
     print(
         f"[{run_name}] {name}: saved {out_h5} ({elapsed / n_steps * 1e3:.3f} ms/step)"

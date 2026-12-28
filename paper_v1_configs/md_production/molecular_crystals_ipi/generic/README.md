@@ -82,10 +82,7 @@ These are deliberate, and change behaviour relative to the original files:
   the MatterSim entry loaded the 5M checkpoint while the catalog's
   `mattersim-v1-1M` entry takes the 1M default. The catalog now wins in
   every case.
-- **Model paths are relative.** The old files hard-coded two different
-  absolute prefixes (`/home/mjgawkowski/...` and `/share/rcif2/...`)
-  depending on which cluster the directory was last touched on.
-  `run-ase-generic.py` builds the calculator with the working directory set
+- **Model paths are relative.** `run-ase-generic.py` sets the working directory
   to the catalog's own directory, so the catalog's `../data/models/...` paths
   resolve exactly as they do for `md_script-generic.py`.
 - **Socket addresses are unique per job**

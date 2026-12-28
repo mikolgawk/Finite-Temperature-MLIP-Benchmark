@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-message: "Please cite the Dyna-Mat preprint and identify the software tag or commit used in your analysis."
+message: "Please cite the Dyna-Mat preprint and report the software version or commit used in your analysis."
 type: software
 title: "Dyna-Mat finite-temperature MLIP benchmark"
 authors:
   - name: Dyna-Mat benchmark contributors
 repository-code: "https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark"
 license: MIT
-version: "v2-submission"
+version: "1.0.0"
 preferred-citation:
   type: article
   title: "Dyna-Mat: End-to-end benchmarking of foundation machine learning interatomic potentials in finite-temperature ensembles"

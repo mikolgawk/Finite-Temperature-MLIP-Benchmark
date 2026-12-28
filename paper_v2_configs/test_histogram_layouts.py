@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 import numpy as np
@@ -115,8 +116,10 @@ class HistogramLayoutTests(unittest.TestCase):
             ):
                 fig_3.plot_combined(root, root, '', '', str(root), str(root / 'unused.pdf'))
             fig = save.call_args.args[0]
-            fig.canvas.draw()
-            renderer = fig.canvas.get_renderer()
+            # The PDF writer is mocked, so supply a renderer for text extents.
+            canvas = FigureCanvasAgg(fig)
+            canvas.draw()
+            renderer = canvas.get_renderer()
             overview = fig.axes[-1]
             labels = overview.get_xticklabels() + [overview.xaxis.label]
             label_bottom = min(label.get_window_extent(renderer).y0 for label in labels)

@@ -1,0 +1,93 @@
+name: Benchmark tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: core
+            name: Core tests
+          - suite: integration
+            name: CPU integration
+          - suite: paper
+            name: Paper regression
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: true
+          cache-suffix: ${{ matrix.suite }}
+          cache-dependency-glob: |
+            .github/workflows/tests.yml
+            benchmark.py
+            paper_v2_configs/manuscript_figures/verify_figures.py
+
+      - name: Install the CLI and test dependencies
+        run: |
+          uv venv --python 3.12
+          uv pip install -r benchmark.py 'pytest>=9,<10'
+
+      - name: Install and verify the CPU simulation engines
+        if: matrix.suite != 'core'
+        run: |
+          uv pip install --torch-backend cpu 'torch==2.8.0' 'torch-sim-atomistic==0.6.1'
+          .venv/bin/python - <<'PY'
+          import torch
+          import torch_sim
+          if torch.version.cuda is not None:
+              raise SystemExit("Expected CPU-only PyTorch")
+          print(f"PyTorch {torch.__version__}, TorchSim {torch_sim.__version__}")
+          PY
+
+      - name: Check the CLI, scoring, data handling and reports
+        if: matrix.suite == 'core'
+        # The CPU job runs these three files with TorchSim installed.
+        run: |
+          uvx --python 3.12 ruff@0.17.8 check --select F benchmark.py custom_model_evaluation examples
+          .venv/bin/python -m pytest -q -rs custom_model_evaluation \
+            --ignore=custom_model_evaluation/test_cli.py \
+            --ignore=custom_model_evaluation/test_md_runners.py \
+            --ignore=custom_model_evaluation/test_preflight.py
+
+      - name: Run short ASE and TorchSim simulations
+        if: matrix.suite == 'integration'
+        run: |
+          .venv/bin/python benchmark.py --model emt --device cpu --quick
+          .venv/bin/python benchmark.py --model examples/torchsim_lj.py \
+            --backend torchsim --device cpu --name lj --quick
+          .venv/bin/python -m pytest -q -rs \
+            custom_model_evaluation/test_cli.py \
+            custom_model_evaluation/test_md_runners.py \
+            custom_model_evaluation/test_preflight.py
+
+      - name: Check the V2 methodology and plotting pipelines
+        if: matrix.suite == 'paper'
+        run: |
+          uv pip install 'seaborn==0.13.2'
+          PYTHONPATH="$PWD/paper_v2_configs" .venv/bin/python -m pytest -q -rs paper_v2_configs
+
+      - name: Rebuild and verify the archived figures and Pareto table
+        if: matrix.suite == 'paper'
+        run: uv run --script paper_v2_configs/manuscript_figures/verify_figures.py

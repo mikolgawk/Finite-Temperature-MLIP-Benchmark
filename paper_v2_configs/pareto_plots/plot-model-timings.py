@@ -61,6 +61,19 @@ REQUIRED_COLUMNS = {
 }
 
 
+def write_observations(frame: pd.DataFrame, output: Path) -> None:
+	"""Keep repository paths portable in exported CSVs without changing live I/O paths."""
+	root = SCRIPT_DIR.parents[1]
+
+	def portable(value: str) -> str:
+		path = Path(value)
+		return path.relative_to(root).as_posix() if path.is_relative_to(root) else value
+
+	columns = {name: frame[name].map(portable) for name in ("source_file", "structure_source_file")
+	           if name in frame}
+	frame.assign(**columns).to_csv(output, index=False)
+
+
 def normalize_name(value: object) -> str:
 	return str(value).strip().lower()
 
@@ -378,8 +391,8 @@ def main() -> None:
 	args.summary_csv.parent.mkdir(parents=True, exist_ok=True)
 	args.observations_csv.parent.mkdir(parents=True, exist_ok=True)
 	summary.to_csv(args.summary_csv, index=False)
-	observations.sort_values(["model", "timing_mode", "system"]).to_csv(
-		args.observations_csv, index=False
+	write_observations(
+		observations.sort_values(["model", "timing_mode", "system"]), args.observations_csv
 	)
 
 	plot_timings(

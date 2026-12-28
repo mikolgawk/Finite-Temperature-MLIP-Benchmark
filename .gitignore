@@ -9,6 +9,7 @@ __pycache__/
 /current_paper/
 /paper/
 /output/
+/results/
 /tmp/
 /Dynamat v2 AIMD/
 /*.pdf
@@ -17,8 +18,27 @@ __pycache__/
 *:Zone.Identifier
 .pytest_cache/
 .venv/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
+# Local model weights, private environments and run logs
+*.pt
+*.pth
+*.pth.tar
+*.ckpt
+*.model
+*.safetensors
+/paper_v2_configs/data/models/*
+!/paper_v2_configs/data/models/models
+/custom_model_evaluation/data/
+logs/
 
 # Downloaded reference trajectories, generated MD data and evaluation runs
 /paper_v2_configs/data/ref-trajs/*/traj.extxyz
+/paper_v2_configs/data/ref-trajs/*/isolated_atom_*.extxyz
+/paper_v2_configs/data/ref-trajs/.dynamat/
 /paper_v2_configs/data/mlip-trajs-*/
 /paper_v2_configs/data/e-f-predictions-*/
+/paper_v2_configs/e_f_rmses/data/e-f-predictions-*/

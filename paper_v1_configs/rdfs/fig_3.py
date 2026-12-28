@@ -26,23 +26,7 @@ from matplotlib.lines import Line2D
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SCRIPTS_DIR = SCRIPT_DIR.parent
-REPO_ROOT = SCRIPTS_DIR.parent
-LEGACY_DATA_ROOT = Path.home() / "Finite-Temperature-MLIP-Benchmarks" / "data"
-
-
-def first_existing_path(*candidates: Path) -> Path:
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return candidates[0]
-
-
-def first_existing_matching_dir(pattern: str, *candidates: Path) -> Path:
-    for candidate in candidates:
-        if candidate.is_dir() and any(candidate.glob(pattern)):
-            return candidate
-    return candidates[0]
+DATA_DIR = SCRIPT_DIR.parent / "data"
 
 FONT_SIZE = 10
 LEGEND_FONT_SIZE = 6
@@ -96,7 +80,7 @@ SYSTEMS = {
     "Pure metals": ["bulkAu_1500K_Kapil", "bulkAg_600K_Kapil", "bulkCu_1000K_Kapil"],
     "Perovskites": ["CsSnI3_500K_Ivor_VASP", "MAPbBr3_300K_Ivor_VASP"],
     "Metal dichalcogenides": ["bulkMoS2_300K_NO-VdW_J.Kioseoglou_VASP", "TiSe2_400K_Ivor_VASP"],
-    "Metal alloys": ["bulkCuAu_500K-Artrith_VASP", "bulkCuZrAl_1500K_A.Wadowski-J.Schmidt_VASP", "bulkLiMgAlZnSn_600K_J_Schmidt_VASP", 
+    "Metal alloys": ["bulkCuAu_500K-Artrith_VASP", "bulkCuZrAl_1500K_A.Wadowski-J.Schmidt_VASP", "bulkLiMgAlZnSn_600K_J_Schmidt_VASP",
                      "bulkLiMgAlZnSn_900K_J_Schmidt_VASP", "bulkPt3Co_300K_J.Kioseoglou_VASP"],
     "Molecular crystals": [
         "picene_295K_Sharma_S",
@@ -104,8 +88,8 @@ SYSTEMS = {
         "anthracene_293K_Sharma_S",
         "naphthalene_295K_Sharma_S",
         "pentacene_295K_Sharma_S",
-        
-        
+
+
     ],
 }
 
@@ -163,12 +147,14 @@ def median_value_label_y(y_max):
 
 
 
-DEFAULT_RDF_CSV_DIR = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/results"
-DEFAULT_RDF_MEANS_FILE = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/results/rdf_similarity_scores_same_simulation_length.csv"
-DEFAULT_REF_BASE = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/ref-trajs"
-DEFAULT_MLIP_BASE = "/home/mjgawkowski/Finite-Temperature-MLIP-Benchmarks/plots/mlip_trajectories"
-DEFAULT_RDF_SAVE_DIR = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/results/rdf_same_simulation_length_saved"
-DEFAULT_OUTPUT_FILE = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/plots/plot_rdf_panel_combined.pdf"
+DEFAULT_RDF_CSV_DIR = SCRIPT_DIR / "results"
+DEFAULT_RDF_MEANS_FILE = DEFAULT_RDF_CSV_DIR / "rdf_similarity_scores_same_simulation_length.csv"
+DEFAULT_REF_BASE = DATA_DIR / "ref-trajs"
+DEFAULT_MLIP_BASE = DATA_DIR / "mlip-trajs"
+DEFAULT_RDF_SAVE_DIR = DEFAULT_RDF_CSV_DIR / "rdf_same_simulation_length_saved"
+DEFAULT_OUTPUT_FILE = SCRIPT_DIR / "plots" / "plot_rdf_panel_combined.pdf"
+
+
 def load_rdf_csv(path: str):
     if not os.path.exists(path):
         return None
@@ -435,7 +421,6 @@ def build_system_title(system_type: str, system_name: str) -> str:
 
 
 def draw_overall_error_plot(ax, overall_df: pd.DataFrame) -> None:
-    tier_order = TIER_1 + TIER_2 + TIER_3 + TIER_4
     tier_order_norm = TIER_1_NORM + TIER_2_NORM + TIER_3_NORM + TIER_4_NORM
     df = overall_df.copy()
     df["calculator_norm"] = df["Calculator"].map(normalize_model_name)

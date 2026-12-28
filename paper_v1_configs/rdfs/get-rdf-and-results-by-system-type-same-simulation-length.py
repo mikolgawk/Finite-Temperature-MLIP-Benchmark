@@ -7,6 +7,7 @@ import pandas as pd
 import mdtraj as mdt
 from ase.io import read
 from fractions import Fraction
+from pathlib import Path
 import math
 import re
 
@@ -15,13 +16,12 @@ import re
 # Paths (edit these to point at your own data/output locations)
 # ============================================================
 
-REF_SETTINGS_CSV = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/vdos_settings_ref.csv"
-MLIP_SETTINGS_CSV = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/vdos_settings_mlip.csv"
-
-RESULTS_DIR = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/scripts/rdf-scripts-final-copy/results"
-
-REF_TRAJ_BASE_DIR = "/home/mjgawkowski/phd_mlip_matbench_benchmarks/ref-trajs"
-MLIP_TRAJ_BASE_DIR = "/home/mjgawkowski/Finite-Temperature-MLIP-Benchmarks/plots/mlip_trajectories"
+SCRIPT_DIR = Path(__file__).resolve().parent
+REF_SETTINGS_CSV = SCRIPT_DIR / "vdos_settings_ref.csv"
+MLIP_SETTINGS_CSV = SCRIPT_DIR / "vdos_settings_mlip.csv"
+RESULTS_DIR = SCRIPT_DIR / "results"
+REF_TRAJ_BASE_DIR = SCRIPT_DIR.parent / "data" / "ref-trajs"
+MLIP_TRAJ_BASE_DIR = SCRIPT_DIR.parent / "data" / "mlip-trajs"
 
 BY_SYSTEM_TYPE_OUTPUT_FILE = os.path.join(RESULTS_DIR, "rdf_similarity_scores_by_system_type_same_simulation_length.csv")
 

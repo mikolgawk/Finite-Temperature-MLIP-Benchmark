@@ -55,7 +55,7 @@ if [ -n "${CONDA_ENV:-}" ]; then
 fi
 echo "python:   $(command -v python3)"
 
-export TMPDIR="${TMPDIR:-/home/mjgawkowski/tmp/}"
+export TMPDIR="${TMPDIR:-/tmp}"
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
 export CRAY_CUDA_MPS=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
