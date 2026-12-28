@@ -43,8 +43,11 @@ export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_TH
 python -m custom_model_evaluation.validation --device cpu
 ```
 
-Allow for a 204 MB [reference download](reference_data.md) on first use
-and two full 1,418-step MD runs. The CPU check changes only the
+To reproduce the CPU result above, this check explicitly selects the original
+[Matbench Discovery reference](reference_data.md) with five-decimal coordinates.
+The main benchmark now defaults to [Zenodo](https://doi.org/10.5281/zenodo.25730319)
+with eight-decimal coordinates. Allow for a 204 MB Matbench download on first
+use and two full 1,418-step MD runs. The CPU check changes only the
 device selection in an isolated copy of the V2 script. For a GPU run, use
 a CUDA-enabled PyTorch environment and `--device cuda:0`. The GPU path uses
 the V2 script unchanged.

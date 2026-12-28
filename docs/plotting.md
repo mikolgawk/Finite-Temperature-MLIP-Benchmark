@@ -52,10 +52,11 @@ the local measurements.
 | Combined | The mean of the RDF, VDOS and pressure means. A rank needs RDF and VDOS on all 14 systems and pressure on all 12 eligible systems. |
 | Energy and force RMSE | Local measurements on labelled data only. Neither metric enters the rankings. |
 
-The [public release](reference_data.md) covers 11 systems. It supports RDF
-and VDOS rankings. A [local summary](custom_models.md#read-the-results)
-can report a combined score on this subset even though the paper comparison
-cannot assign a combined rank.
+The [Zenodo release](reference_data.md) supports RDF and VDOS rankings
+on 13 systems and local pressure errors on 11. The missing high-pressure
+hydrogen trajectory prevents pressure and combined rankings.
+A [local summary](custom_models.md#read-the-results) can still report
+a combined score on this subset.
 
 **Lower errors are better.** In the [CuZrAl validation](validation.md), the
 CLI run scored 2.789% RDF error and ranked 15th of 18. Fourteen paper models

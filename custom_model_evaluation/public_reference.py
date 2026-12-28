@@ -1,7 +1,8 @@
-"""Convert a group from the verified Matbench Discovery DynaMat archive to ASE XYZ.
+"""Convert a group from either verified Dyna-Mat HDF5 archive to ASE XYZ.
 
-The public schema-2 file supplies structure and, for some systems, stress.
-It does not supply the energy or force labels needed for static RMSE.
+Both schema-2 files supply structures and, where available, stress. The paper
+archive also preserves eight-decimal coordinates and the Pt/water constraints.
+Neither file supplies energy or force labels for static RMSE.
 Encoding: github.com/janosh/matbench-discovery/blob/main/matbench_discovery/trajectory.py
 """
 
@@ -17,6 +18,7 @@ from .reference_validation import _paper_sizes
 
 CUZRAL = "bulkCuZrAl_1500K_A.Wadowski-J.Schmidt_VASP"
 DIVISOR = 100_000
+RESIDUAL_DIVISOR = 100_000_000
 # ASE Voigt order xx, yy, zz, yz, xz, xy to a symmetric 3x3 matrix.
 STRESS_MATRIX = (0, 5, 4, 5, 1, 3, 4, 3, 2)
 
@@ -24,6 +26,7 @@ STRESS_MATRIX = (0, 5, 4, 5, 1, 3, 4, 3, 2)
 def _validate(group, system, metadata):
     import numpy as np
     from ase.data import chemical_symbols
+    from paper_v2_configs.pt_water import PT_WATER
 
     if group.attrs.get("schema") != 2 or "positions_scaled" not in group or "positions" in group:
         raise ValueError(f"{system}: expected Matbench Discovery trajectory schema 2")
@@ -52,6 +55,12 @@ def _validate(group, system, metadata):
     if expected_size is not None and natoms != expected_size:
         raise ValueError(f"{system}: public archive has {natoms} atoms, expected {expected_size}")
     required = {"cell": (frames, 3, 3), "atomic_numbers": (natoms,), "pbc": (3,)}
+    if "position_residual" in group:
+        residual = group["position_residual"]
+        if (residual.shape != positions.shape or residual.dtype != np.int16
+                or residual.attrs.get("divisor") != RESIDUAL_DIVISOR
+                or residual.attrs.get("units") != "angstrom"):
+            raise ValueError(f"{system}: invalid position_residual encoding")
     if "stress" in group or (not is_molecular_crystal(system)
                              and metadata.get("stress_print_stride", 1) is not None):
         required["stress"] = (frames, 6)
@@ -66,6 +75,16 @@ def _validate(group, system, metadata):
     if not np.isin(flags, [0, 1]).all():
         raise ValueError(f"{system}: invalid periodic boundary flags")
     symbols = [chemical_symbols[n] for n in numbers]
+    if system == PT_WATER:
+        mask, masses = group.get("move_mask"), group.get("masses")
+        if (mask is None or mask.shape != (natoms,) or mask.dtype.kind != "b"
+                or not np.array_equal(np.sort(numbers[~mask[:]]), np.full(12, 78))):
+            raise ValueError(f"{system}: expected a move_mask fixing 12 Pt atoms")
+        settings = metadata.get("masses_u", {})
+        if masses is None or not np.array_equal(masses[:], [settings.get(s) for s in symbols]):
+            raise ValueError(f"{system}: mass settings differ from the reference")
+    elif "move_mask" in group:
+        raise ValueError(f"{system}: unexpected move_mask")
     pbc = " ".join("T" if flag else "F" for flag in flags)
     return count, symbols, pbc
 
@@ -73,17 +92,33 @@ def _validate(group, system, metadata):
 def _write_frames(group, handle, count, symbols, pbc):
     import numpy as np
 
-    # One formatting operation per frame, preserving the five decimal places
-    # of this exact encoding, including -0.00000. Cell and stress use full precision.
-    atom_lines = "".join(f"{s} %.5f %.5f %.5f\n" for s in symbols)
-    attributes = f'Properties=species:S:1:pos:R:3 pbc="{pbc}" reference_source=matbench_discovery'
+    # Preserve the legacy archive's exact XYZ formatting, including signed zero.
+    residual = group.get("position_residual")
+    source = "dynamat_v2" if residual is not None else "matbench_discovery"
+    coordinates = " %.8f" * 3 if residual is not None else " %.5f" * 3
+    properties = "species:S:1:pos:R:3"
+    flags = [""] * len(symbols)
+    if "move_mask" in group:
+        properties += ":move_mask:L:1"
+        flags = [" T" if free else " F" for free in group["move_mask"][:]]
+    atom_lines = "".join(f"{s}{coordinates}{flag}\n" for s, flag in zip(symbols, flags))
+    attributes = f'Properties={properties} pbc="{pbc}" reference_source={source}'
     positions, cells, stress = group["positions_scaled"], group["cell"], group.get("stress")
     for start in range(0, count, 512):
         chunk = slice(start, min(start + 512, count))
         packed = positions[chunk]
         if not np.all(np.abs(packed) <= 2**24) or not np.array_equal(packed, np.rint(packed)):
             raise ValueError(f"{group.name}: invalid scaled positions in chunk starting at {start}")
-        xyz = packed.astype(np.float64) / DIVISOR
+        xyz = packed.astype(np.float64)
+        if residual is None:
+            xyz /= DIVISOR
+        else:
+            # Reconstruct the original integer in units of 1e-8 Å before dividing.
+            scale = RESIDUAL_DIVISOR // DIVISOR
+            delta = residual[chunk]
+            if (delta < -scale // 2).any() or (delta > scale // 2).any():
+                raise ValueError(f"{group.name}: invalid position residual at frame {start}")
+            xyz = (xyz * scale + delta) / RESIDUAL_DIVISOR
         lattice = cells[chunk]
         if not np.isfinite(lattice).all() or (np.linalg.det(lattice) == 0).any():
             raise ValueError(f"{group.name}: invalid cell in chunk starting at {start}")

@@ -1,6 +1,10 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const { models, systems } = JSON.parse($("data").textContent);
+const publicSystems = systems.filter((s) => s.public);
+const pressureCount = (items) => items.filter((s) => s.pressureEligible).length;
+const selection = (scope) =>
+  scope === "all" ? systems : scope === "public" ? publicSystems : systems.filter((s) => s.id === scope);
 const docs = "https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/blob/main/docs/";
 const labels = {
   combined: "Combined",
@@ -34,7 +38,7 @@ const tables = {};
 // Use archived means at full coverage. For subsets, average only the selected systems.
 function rowsFor(scope) {
   if (scope === "all") return models.map((m) => ({ ...m, total: systems.length }));
-  const selected = systems.filter((s) => (scope === "public" ? s.public : s.id === scope));
+  const selected = selection(scope);
   return models.map((m) => {
     const runs = selected.map((s) => m.runs[s.id]);
     const costs = runs.map((r) => r.cost).filter((x) => x !== null);
@@ -92,9 +96,9 @@ function drawRank() {
   if (!full) {
     const info = single
       ? `${single.group} · ${single.atoms} atoms · ${format(single.frames, 0)} reference frames. `
-      : "11 systems with downloadable reference data. ";
+      : `${publicSystems.length} systems with reference trajectories on Zenodo. `;
     message = info + "Pressure and combined rankings require the full benchmark.";
-    if (single && !single.public) message += " This system requires original trajectories.";
+    if (single && !single.public) message += " This system requires its original trajectory.";
     if (single && single.label === "Hydrogen") message += " An asterisk marks a 100% failure penalty.";
   }
   $("scope-note").textContent = message;
@@ -297,9 +301,7 @@ function generateCommand() {
   };
   const loader = $("loader").value;
   const target = $("target").value;
-  const selected = target === "all" ? systems : systems.filter(
-    (s) => target === "public" ? s.public : s.id === target,
-  );
+  const selected = selection(target);
   const originals = selected.filter((s) => !s.public);
   const count = selected.length;
   const name = count === 1 ? "my-model" : "my-model-" + target;
@@ -316,13 +318,13 @@ function generateCommand() {
           (loader === "mace" ? " For multihead MACE, add --head NAME to both commands." : ""));
   $("setup").textContent = setup;
   const first = selected[0];
-  const download = "The first public download is 204 MB.";
+  const download = "The first download from Zenodo is 242 MB.";
   if (target === "all") {
     $("run-info").textContent =
-      "The public archive covers 11 systems. To run all 14, supply the original trajectories for CuAu, hydrogen and Pt/water. " + download;
+      `For all ${count} systems, provide the original high-pressure hydrogen trajectory. The benchmark downloads the other ${publicSystems.length} systems automatically. ` + download;
   } else if (target === "public") {
     $("run-info").textContent =
-      "This selection covers the 11 publicly available systems, excluding CuAu, hydrogen and Pt/water. " + download;
+      `The benchmark downloads all ${count} public systems automatically. Only high-pressure hydrogen is excluded. ` + download;
   } else {
     $("run-info").textContent =
       `${first.label} at ${first.kelvin} K has ${first.atoms} atoms and ${format(first.frames, 0)} reference frames. ` +
@@ -343,8 +345,10 @@ function generateCommand() {
   $("run").textContent = `${command} --compare --system ${keys(selected)}`;
   $("report-path").textContent = `results/${name}/comparison/report.html`;
   $("report-info").textContent = target === "all"
-    ? "for RDF and VDOS rankings across all 14 systems. Pressure and combined rankings also require stress predictions on all 12 eligible systems."
-    : "for RDF and VDOS rankings on the selected " + (count === 1 ? "system." : "systems.");
+    ? `for RDF and VDOS rankings across all ${count} systems. Pressure and combined rankings also require stress predictions on all ${pressureCount(systems)} eligible systems.`
+    : target === "public"
+      ? `for RDF and VDOS rankings across ${count} systems. With stress predictions, you can also compare pressure on ${pressureCount(selected)} of the ${pressureCount(systems)} eligible systems.`
+      : "for RDF and VDOS rankings on the selected system.";
 }
 
 function save(name, contents, type) {
@@ -453,14 +457,14 @@ function init() {
   const choices = systems.map((s) => [s.id, systemName(s)]);
   $("scope").innerHTML =
     selectOptions([
-      ["all", "All 14 systems"],
-      ["public", "Public subset (11)"],
+      ["all", `All ${systems.length} systems`],
+      ["public", `Public subset (${publicSystems.length})`],
     ]) +
     '<optgroup label="Individual systems">' +
     selectOptions(choices) +
     "</optgroup>";
   $("target").innerHTML =
-    selectOptions([["all", "All 14 benchmark systems"], ["public", "All 11 public systems"]]) +
+    selectOptions([["public", `All ${publicSystems.length} public systems`], ["all", `All ${systems.length} benchmark systems`]]) +
     '<optgroup label="Individual systems">' +
     selectOptions(systems.map((s) => [s.id, systemName(s) + (s.public ? "" : " (original required)")])) +
     "</optgroup>";

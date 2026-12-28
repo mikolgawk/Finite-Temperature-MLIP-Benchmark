@@ -32,6 +32,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertEqual(len(doc.ids), len(set(doc.ids)))
         self.assertFalse(set(doc.targets) - set(doc.ids))
         self.assertEqual(doc.scripts, [])
+        self.assertIn('href="https://doi.org/10.5281/zenodo.25730319"', page)
         embedded = page.split('id="data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(embedded), load_data())
 
@@ -39,8 +40,13 @@ class WebsiteTests(unittest.TestCase):
         data = load_data()
         self.assertEqual(len(data["models"]), 17)
         self.assertEqual(len(data["systems"]), 14)
-        self.assertEqual({s["label"] for s in data["systems"] if not s["public"]},
-                         {"Hydrogen", "CuAu", "Pt(111) / water"})
+        public = [s for s in data["systems"] if s["public"]]
+        self.assertEqual({s["id"] for s in data["systems"] if not s["public"]}, {"H_1050K_Rupp_QE"})
+        self.assertEqual(len(public), 13)
+        self.assertEqual(sum(s["frames"] for s in public), 223013)
+        self.assertEqual({s["label"] for s in public if not s["pressureEligible"]},
+                         {"CuAu", "Pt(111) / water"})
+        self.assertEqual(sum(s["pressureEligible"] for s in public), 11)
         missing = [key for m in data["models"] for key, run in m["runs"].items()
                    if run["cost"] is None]
         self.assertEqual(missing, ["H_1050K_Rupp_QE"] * 8)

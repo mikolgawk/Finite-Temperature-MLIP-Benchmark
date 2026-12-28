@@ -28,13 +28,13 @@ The [website workflow](../.github/workflows/pages.yml) tests each pull request. 
 - **Model ranking** ranks all 17 models for the selected systems. Search and tier filters preserve the ranks within that cohort. Selecting a model opens a comparison. Click a column header to sort, or use the metric selector on a phone.
 - **Accuracy and computational cost** shows the four full-cohort Pareto plots. A lower error and shorter time are better. Selecting a point opens the corresponding model.
 - **Per-system results** compares any two models on the 14 systems. Select a system to see all models ranked on it.
-- **Test your model** generates commands for all 14 paper systems, the 11 public systems or any individual system. The website does not receive checkpoints, start simulations or upload results.
+- **Test your model** generates commands for all 14 paper systems, the 13 public systems or any individual system. The website does not receive checkpoints, start simulations or upload results.
 
 ### Running all systems
 
-The full selection requires original CuAu, hydrogen and Pt/water trajectories. The page generates a one-time import command for these three systems. Replace the example path with a local folder or ZIP containing the original files, or skip the import if they are already installed. For energy and force RMSE across the entire benchmark, [import all 14 labelled trajectories](../docs/reference_data.md#import-original-labelled-trajectories).
+The command generator defaults to the 13 systems in the [Dyna-Mat v2 Zenodo release](https://doi.org/10.5281/zenodo.25730319). The CLI downloads the 242 MB HDF5 file on first use. Selecting all 14 systems adds a one-time import command for the original high-pressure hydrogen trajectory. Replace the example path with a local folder or ZIP containing the original files, or skip the import if they are already installed. For energy and force RMSE across the entire benchmark, [import all 14 labelled trajectories](../docs/reference_data.md#import-original-labelled-trajectories).
 
-The check and run commands use the same explicit system keys. This prevents a full run from silently dropping unavailable systems and keeps the public selection at 11 even if the other originals are present. Look for `14/14 systems ready` or `11/11 systems ready` before launching MD. Each selection writes to a separate results directory (`my-model-all`, `my-model-public` or `my-model` for a single system). Use a new name if you change models or switch individual systems.
+The check and run commands use the same explicit system keys. This prevents a full run from silently dropping unavailable systems and keeps the public selection at 13 even when hydrogen is installed. Look for `14/14 systems ready` or `13/13 systems ready` before launching MD. Each selection writes to a separate results directory (`my-model-all`, `my-model-public` or `my-model` for a single system). Use a new name if you change models or switch individual systems.
 
 Each results section has a CSV download for the current selection. The full JSON download includes all model–system records and the SHA-256 hashes of the source files.
 
@@ -42,4 +42,4 @@ Each results section has a CSV download for the current selection. The full JSON
 
 The build uses the [archived model and system tables](../paper_v2_configs/manuscript_figures/pareto_per_atom/source/), [Pareto points](../paper_v2_configs/manuscript_figures/pareto_per_atom/pareto_values.csv) and [system metadata](../paper_v2_configs/data/ref-trajs/md_metadata.json). It checks coverage, timing units, penalties, model means and the data behind the frontiers. The tests independently recompute Pareto membership and check the standalone document.
 
-The full table uses the paper's model means. The [public subset](../docs/reference_data.md) and single-system views recompute RDF, VDOS and cost from the selected runs. Pressure and combined ranks require full coverage. See the [comparison guide](../docs/plotting.md) for details.
+The full table uses the paper's model means. The [public subset](../docs/reference_data.md) and single-system views recompute RDF, VDOS and cost from the selected runs. The public subset includes 11 of 12 pressure systems because hydrogen is absent. The full benchmark also requires hydrogen for pressure and combined rankings. See the [comparison guide](../docs/plotting.md) for details.

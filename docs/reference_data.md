@@ -1,80 +1,114 @@
 # Reference data
 
-The [quick test](../README.md#try-it-on-cpu) and [paper figure check](reproducing_paper.md)
-need no trajectories. For a scored run, choose the data that covers your metrics.
+[`--download-data`](#download-the-public-release) fetches
+[Dyna-Mat v2 from Zenodo](https://doi.org/10.5281/zenodo.25730319) by default.
+The release contains **223,013 frames from 13 of the 14 paper systems**. It
+omits the pre-existing high-pressure hydrogen trajectory and all reference
+energy and force labels. The [quick test](../README.md#try-it-on-cpu) and
+[figure checks](reproducing_paper.md) need no reference download.
 
-| Goal | Required data |
+| Goal | Inputs |
 | --- | --- |
-| Run MD and measure timing, RDF, VDOS and pressure on 11 of the 14 paper systems | [Public release](#download-the-public-release). Pressure also requires a model that supplies stress. |
-| Measure energy and force RMSE, run the remaining three systems or use the paper scripts | [Original trajectories](#import-original-labelled-trajectories) for the selected systems. Static RMSE requires their energy and force labels. |
-
-The public release supports RDF and VDOS rankings against the paper models.
-It covers 11 of 12 pressure systems, so the [comparison report](plotting.md#compare-your-model)
-can show local pressure errors but cannot rank pressure or combined error
-from public data alone.
+| Run MD, measure timing and rank RDF and VDOS | Zenodo covers 13 systems. The report compares models on the same systems. |
+| Measure pressure errors | Zenodo covers 11 systems. Your model must provide stress. |
+| Rank pressure and combined error against paper models | Add the original high-pressure hydrogen trajectory. Pressure ranks require 12 eligible systems and combined ranks require all 14 paper systems. |
+| Measure energy and force RMSE or run the paper scripts | Supply [original labelled trajectories](#import-original-labelled-trajectories) for the selected systems. |
 
 ## Download the public release
 
-From the repository root, prepare silver and check the first frame on CPU.
-
-```bash
-uv run --script benchmark.py --download-data --system bulkAg
-uv run --script benchmark.py --list-systems
-uv run --script benchmark.py --model emt --device cpu --system bulkAg --check
-```
-
-The first command downloads one [204 MB HDF5 file](https://figshare.com/files/72655123)
-for all systems and converts only silver. The last command tests the EMT
-calculator without running MD. Expect `PUBLIC` in the listing, `skipped` for
-labels and `OK` for the model predictions. The public file omits energy
-and force labels. Default runs skip RMSE on public inputs. Explicit
-`--metrics energy-force` requires labels for every selected system.
-
-To prepare all compatible systems, allow about 1 GB of disk space and run
+From the repository root, run the following commands with [uv](installation.md).
+The first downloads and verifies `dynamat-v2.h5` (242 MB) and prepares the
+reference trajectories. Allow about 1.5 GB of disk space including conversions.
 
 ```bash
 uv run --script benchmark.py --download-data
+uv run --script benchmark.py --list-systems
 ```
 
-- With `--download-data` and no `--system`, a [model run](custom_models.md#run-full-length-md)
-  uses the compatible public systems plus any available originals. Explicitly
-  requesting an unavailable system gives an error.
-- Without either flag, a scored run expects all 14 paper systems. Use
-  `--system bulkAg bulkAu` to select specific downloaded systems. Use the
-  complete key from `--list-systems` for ambiguous names such as `bulkLiMgAlZnSn`.
-- `--list-systems` distinguishes `PUBLIC` conversions, `OK` original files
-  and `MISSING` files. It does not validate labels. Use `--check` with
-  your model to test the first frame.
-- To store files elsewhere, add `--ref-root /path/to/ref-trajs` to the
-  download, listing and benchmark commands. To convert an existing copy
-  of the exact public archive, use `--download-data --data-source /path/to/file.h5`.
+In a fresh checkout, expect 13 `PUBLIC` entries and one `MISSING` entry for
+high-pressure hydrogen. `OK` identifies an original trajectory. The listing
+shows availability only. To check a model on the first frame of each available
+system, keep `--download-data` in your command.
+
+```bash
+python3 benchmark.py --model chgnet --auto-env --download-data --check
+```
+
+For a [full run](custom_models.md#run-full-length-md), replace `--check` with
+`--compare`. Public inputs skip static RMSE by default. Explicit
+`--metrics energy-force` requires labels for every selected system.
 
 ### Coverage and system selection
 
-The CLI uses the public DynaMat v1.0 release listed by
-[Matbench Discovery](https://github.com/janosh/matbench-discovery/blob/main/matbench_discovery/data-files.yml)
-with this paper's [metadata](../paper_v2_configs/data/ref-trajs/md_metadata.json)
-and system selection.
+- Add `--system bulkAg` or `--system bulkAg bulkAu` to limit conversion and
+  evaluation. The initial download is the same size. For names with two
+  temperatures such as `bulkLiMgAlZnSn`, use the full key from `--list-systems`.
+- Without `--system`, `--download-data` uses available originals and fills
+  missing systems from the selected archive. It skips unavailable systems.
+  Explicitly requesting an unavailable system gives an error.
+- With neither flag, a scored run expects all 14 paper systems. To run
+  all 14, [import hydrogen](#import-original-labelled-trajectories) first,
+  then use the default `--download-data` command to fill the other 13.
+- CuZrAl uses the first 1,418 contiguous frames of the 2,718-frame source.
+  CuAu uses 1,105 frames at 1 fs and lacks reference stress.
+  [Pt/water](running_md.md#pt-and-water) retains its masses and fixed Pt layer.
+  Pressure scoring excludes CuAu and Pt/water.
 
-| System | Treatment |
-| --- | --- |
-| CuZrAl | Use the first 1,418 of 2,718 frames, ending before the discontinuity. |
-| CuAu | Supply the original 1,105 frames at 1 fs. The public file has 625 frames at 2 fs. There is no reference stress. |
-| Hydrogen and Pt/water | Both require originals. Hydrogen supplies the twelfth pressure reference. Pressure excludes Pt/water. |
-| Five molecular crystals | Optional via `--include-molecular-crystals`. The public data lacks stress for these systems. They are outside the paper's comparison set. |
+## Import the 13-system v2 HDF5
+
+If you already have the [Zenodo file](https://doi.org/10.5281/zenodo.25730319),
+use a fresh reference directory. The repository includes the necessary
+[metadata](../paper_v2_configs/data/ref-trajs/md_metadata.json).
+
+```bash
+uv run --script benchmark.py --download-data --data-source /path/to/dynamat-v2.h5 --ref-root ./paper-references
+uv run --script benchmark.py --ref-root ./paper-references --list-systems
+```
+
+Keep `--ref-root ./paper-references` for later runs. If you also downloaded
+Zenodo's `md_metadata.json`, you can add `--metadata /path/to/md_metadata.json`
+to select just those 13 systems without `--download-data`.
+
+## Other data sources
+
+`--data-source zenodo` explicitly selects the default archive. To use the
+older [Matbench Discovery archive](https://github.com/janosh/matbench-discovery/blob/main/matbench_discovery/data-files.yml)
+(204 MB), select `--data-source matbench`. It covers 11 paper systems.
+It omits high-pressure hydrogen and Pt/water, and its 625-frame CuAu
+trajectory at 2 fs is incompatible with the paper settings.
+
+```bash
+uv run --script benchmark.py --download-data --data-source matbench --include-molecular-crystals
+```
+
+This also prepares five optional molecular crystals outside the paper
+benchmark. They have no reference stress. Keep all three flags on your
+model command to run the same selection.
 
 ## Verification and storage
 
-The downloader checks the archive size and [pinned SHA-256](../custom_model_evaluation/download.py).
+The downloader verifies the archive size and [SHA-256](../custom_model_evaluation/download.py).
 During conversion it checks temperature, timestep, frame and atom counts,
-coordinates, cells and available stress. By default it stores the archive
-and each system's `public.extxyz` and `public.json` under
-`paper_v2_configs/data/ref-trajs/.dynamat/`.
+coordinates, cells and available stress. It restores the original eight-decimal
+coordinates in the Zenodo release.
 
-Repeat `--download-data` to retry a transfer or verify converted files
-against their recorded hashes. Original `<system>/traj.extxyz` files take
-precedence. The downloader preserves existing trajectories. Use a fresh
-`--ref-root` if a file is damaged.
+The default reference directory is `paper_v2_configs/data/ref-trajs/`. Use
+`--ref-root DIR` on all commands to store references elsewhere.
+
+| Source | Archive under the reference directory | Converted files and verification records |
+| --- | --- | --- |
+| Zenodo | `.dynamat/v2/dynamat-v2.h5` | `.dynamat/v2/<system>/public.extxyz` and `public.json` |
+| Matbench Discovery | `.dynamat/dynamat-72655123.h5` | `.dynamat/<system>/public.extxyz` and `public.json` |
+
+Without `--download-data`, the CLI looks for an original `<system>/traj.extxyz`
+first, then the Zenodo conversion, then the Matbench conversion. Repeat the
+download command to retry a transfer or check converted files against their
+recorded hashes. If a file is damaged, choose a fresh `--ref-root`.
+
+Credit the Dyna-Mat benchmark contributors when sharing the
+[Zenodo dataset](https://doi.org/10.5281/zenodo.25730319) under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Link to the
+source and licence and indicate any changes.
 
 ## Import original labelled trajectories
 
@@ -86,6 +120,9 @@ public SharePoint folder link.
 ```bash
 uv run --script benchmark.py --download-data --data-source /path/to/ref-trajs.zip --system bulkAg
 ```
+
+To add high-pressure hydrogen alone, replace `bulkAg` with `H_1050K_Rupp_QE`.
+The isolated atom file in the repository is only used for the energy offset.
 
 Use the exact directory names in the metadata, for example
 `bulkAg_600K_Kapil/traj.extxyz`. Omit `--system` to import all 14 paper

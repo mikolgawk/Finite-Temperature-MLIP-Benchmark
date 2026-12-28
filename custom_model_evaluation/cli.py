@@ -51,7 +51,7 @@ def parse_args(argv):
     parser.add_argument("--download-data", action="store_true",
                         help="Fetch and verify reference data, optionally before benchmarking")
     parser.add_argument("--data-source", metavar="SOURCE",
-                        help="Default: matbench. Or give the public HDF5 file, original XYZ folder, URL or ZIP archive")
+                        help="zenodo (default), matbench, local public HDF5, original XYZ folder, URL or ZIP archive")
     parser.add_argument("--metadata", type=Path, help="Alternative md_metadata.json")
     parser.add_argument("--ref-root", type=Path, help="Directory containing <system>/traj.extxyz")
     parser.add_argument("--list-systems", action="store_true", help="Show system keys and local file availability")
@@ -84,7 +84,7 @@ def parse_args(argv):
     presets.configure(args, parser)
     if args.data_source and not args.download_data:
         parser.error("--data-source requires --download-data")
-    args.data_source = args.data_source or "matbench"
+    args.data_source = args.data_source or "zenodo"
     if args.quick and (args.compare or args.download_data):
         parser.error("Quick tests do not score models. Run --download-data or --compare separately.")
     if args.list_systems:
@@ -161,7 +161,8 @@ def select_inputs(args, *, downloading=False, reference_errors=None):
         elif not downloading and not path.exists():
             from .download import public_input
             try:
-                available = public_input(root or args.metadata.parent, name, settings)
+                available = public_input(root or args.metadata.parent, name, settings,
+                                         getattr(args, "reference_archive", None))
             except (ValueError, OSError, KeyError, TypeError) as exc:
                 if not args.check:
                     raise
@@ -270,7 +271,7 @@ def main(argv=None):
             from .download import UNAVAILABLE
             for name, (meta, path) in select_inputs(args).items():
                 ready = path.is_file() and path.stat().st_size
-                state = "PUBLIC" if meta.get("public_reference") else ("OK" if ready else "MISSING")
+                state = ("PUBLIC" if meta.get("public_reference") else "OK") if ready else "MISSING"
                 note = f"  ({UNAVAILABLE[name]})" if not ready and name in UNAVAILABLE else ""
                 print(f"{state:7s} {name}  {path}{note}")
             return 0

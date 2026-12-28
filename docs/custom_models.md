@@ -54,7 +54,8 @@ in eV/Å. For pressure, also supply `stress` of shape `(1, 3, 3)` in eV/Å³.
 Run `python benchmark.py --list-systems` to choose a system within your model's element coverage.
 Choose the command for your backend and keep the same systems and metrics for
 the full run. The first [public reference download](reference_data.md) is
-204 MB even for one system. Later runs reuse verified files.
+242 MB even for one system. Later runs reuse verified files. In a fresh
+checkout, omit `--system` and its values to check all 13 Zenodo systems.
 
 ```bash
 python benchmark.py --model my_model.py --system bulkAg --download-data --check
@@ -115,14 +116,14 @@ if it configures the requested device and precision itself.
 | `--backend` | `ase` (default) or `torchsim`. |
 | `--name` | Required for custom loaders except with `--check`. Use a distinct name or output directory for each checkpoint, input selection or execution mode. |
 | `--system` | Exact metadata keys or unique names before the first underscore. Repeat or pass several together. With no selection, the CLI expects all 14 paper systems unless you add `--download-data`. |
-| `--include-molecular-crystals` | Include all five crystals when running the whole collection. To choose individual crystals, pass their keys to `--system`. |
+| `--include-molecular-crystals` | Include five optional crystals from [Matbench Discovery](reference_data.md#other-data-sources) or local originals. To choose individual crystals, pass their keys to `--system`. |
 | `--metrics` | Choose `energy-force`, `rdf`, `vdos`, `pressure`, `timing` or `all` (default). `energy-force` alone skips MD. All MD runs record timings. |
 | `--device` | ASE follows the loader default. TorchSim uses CUDA when available, otherwise CPU. |
 | `--dtype` | TorchSim accepts `float32` (default) or `float64`. Set ASE precision in the loader. |
 | `--accelerated` | Provide `make_accelerated_calculator()` or `make_accelerated_model()`, or declare `accelerated` in the main factory. The loader must enable the optimisation itself. |
-| `--download-data` | Fetch and verify selected systems. With no selection, prepare the 11 compatible public systems and any available originals. Omit the model and name to download only. |
-| `--data-source` | With `--download-data`, supply an [original folder or ZIP](reference_data.md#import-original-labelled-trajectories), locally or online, or a local copy of the public HDF5. |
-| `--ref-root` | Directory containing `<system>/traj.extxyz`. Retains the checked-in metadata unless you also supply `--metadata`. |
+| `--download-data` | Fetch and verify selected systems. With no selection, use available originals and fill gaps from the 13-system Zenodo archive. Omit the model and name to download only. |
+| `--data-source` | With `--download-data`, select `zenodo` (default), `matbench`, a verified local HDF5 file or an [original folder or ZIP](reference_data.md#import-original-labelled-trajectories) locally or online. |
+| `--ref-root` | Directory for [cached references](reference_data.md#verification-and-storage) and original `<system>/traj.extxyz` files. Retains the checked-in metadata unless you also supply `--metadata`. |
 | `--output-dir` | New runs default to `results/<name>/` or `results/<name>-quick/`. Use `--output-dir DIR --compare` alone to refresh a saved report. |
 | `--resume` | [Retry unfinished stages](#resume-a-run) of the same run. |
 

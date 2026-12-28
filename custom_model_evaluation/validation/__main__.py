@@ -33,7 +33,9 @@ def generate(root, device):
     subprocess.run([
         sys.executable, "benchmark.py", "--model", f"{SCRIPT.relative_to(ROOT)}:build_calculator",
         "--name", NAME, "--backend", "ase", "--device", device, "--system", SYSTEM,
-        "--download-data", "--metrics", "rdf", "vdos", "--compare", "--output-dir", str(root / "cli")
+        # Replay the original validation with the pinned, five-decimal CuZrAl input.
+        "--download-data", "--data-source", "matbench", "--metrics", "rdf", "vdos",
+        "--compare", "--output-dir", str(root / "cli")
     ], cwd=ROOT, check=True)
     record = json.loads((root / "cli/run.json").read_text())
     ref = Path(record["systems"][SYSTEM]["reference"])

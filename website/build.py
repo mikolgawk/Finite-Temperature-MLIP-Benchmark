@@ -89,7 +89,8 @@ def load_data():
         cli_key = prefix if prefixes[prefix] == 1 else key
         system = dict(id=key, cliKey=shlex.quote(cli_key), label=label, group=group, kelvin=meta["temperature"],
                       atoms=atoms, frames=meta["n_frames"],
-                      public=prefix not in ("bulkCuAu", "Pt111w24H2O", "H"))
+                      public=key != "H_1050K_Rupp_QE",
+                      pressureEligible=meta["stress_print_stride"] is not None and prefix != "Pt111w24H2O")
         check(systems.setdefault(key, system) == system, f"Inconsistent metadata for {key}")
         rdf, vdos = percent(row["rdf_error_pct"]), percent(row["vdos_error_pct"])
         cost = None
@@ -100,8 +101,11 @@ def load_data():
         else:
             check(not row["seconds_per_step"] and rdf == vdos == 100, f"Invalid penalty for {key}")
         model["runs"][key] = dict(rdf=rdf, vdos=vdos, cost=cost)
-    check(len(systems) == 14 and sum(s["public"] for s in systems.values()) == 11,
-          "Unexpected system coverage")
+    public = [s for s in systems.values() if s["public"]]
+    check(len(systems) == 14 and len(public) == 13 and sum(s["frames"] for s in public) == 223013,
+          "Unexpected Zenodo coverage")
+    check(sum(s["pressureEligible"] for s in systems.values()) == 12
+          and sum(s["pressureEligible"] for s in public) == 11, "Unexpected pressure coverage")
     for model in models.values():
         runs = model["runs"]
         check(runs.keys() == systems.keys(), f"Incomplete coverage for {model['name']}")

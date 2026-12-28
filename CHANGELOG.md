@@ -4,6 +4,17 @@ Software versions identify the benchmark command and its supporting code.
 The [`v2-submission` tag](https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/v2-submission)
 preserves the revised paper analysis.
 
+## Unreleased
+
+- `--download-data` now uses the [Zenodo v2 release](https://doi.org/10.5281/zenodo.25730319)
+  by default. It covers 13 of 14 paper systems, including CuAu and Pt/water,
+  and omits high-pressure hydrogen and all energy and force labels.
+- The [website](https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/#benchmark)
+  generates commands for the 13 public systems by default. Users with the
+  original hydrogen trajectory can still select all 14.
+- `--data-source matbench` keeps the older archive available. The two
+  downloads use [separate caches](docs/reference_data.md#verification-and-storage).
+
 ## 1.0.0
 
 The first versioned release of [`benchmark.py`](benchmark.py) brings the

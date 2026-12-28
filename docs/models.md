@@ -55,7 +55,7 @@ can read. The CLI uses the same weights for MD and stress evaluation.
 ## Test your weights on reference structures
 
 Check a model on the first CuZrAl frame before committing to full MD.
-The first [public reference download](reference_data.md) is 204 MB.
+The first [Zenodo reference download](reference_data.md) is 242 MB.
 
 ```bash
 python3 benchmark.py --model mace --checkpoint path/to/trained.model --auto-env \
@@ -63,8 +63,9 @@ python3 benchmark.py --model mace --checkpoint path/to/trained.model --auto-env 
 ```
 
 Replace `bulkCuZrAl` with a supported key from `python3 benchmark.py --list-systems`
-or omit `--system` to check all available systems. Add `--metrics rdf vdos`
-to skip stress. The [compatibility check](custom_models.md#check-compatibility-before-md)
+or omit `--system bulkCuZrAl` to check all available systems (13 in a fresh
+checkout). Add `--metrics rdf vdos` to skip stress.
+The [compatibility check](custom_models.md#check-compatibility-before-md)
 reports missing inputs and prediction timings without running MD or
 writing benchmark results.
 

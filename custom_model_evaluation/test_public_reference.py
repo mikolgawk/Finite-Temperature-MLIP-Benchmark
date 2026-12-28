@@ -99,3 +99,43 @@ class PublicReferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid scaled positions"):
             write_public_reference(self.source, self.destination, "example", self.metadata)
         self.assertFalse(self.destination.exists())
+
+    def test_v2_pt_water_precision_constraints_and_masses(self):
+        from paper_v2_configs.pt_water import PT_WATER, apply_reference_settings
+
+        self.archive(PT_WATER, natoms=108)
+        settings = dict(self.metadata, masses_u={"Pt": 195.08, "H": 2.0, "O": 16.0})
+        with h5py.File(self.source, "a") as h:
+            group = h[PT_WATER]
+            group["atomic_numbers"][:] = [78] * 36 + [8, 1, 1] * 24
+            group["masses"] = [195.08] * 36 + [16.0, 2.0, 2.0] * 24
+            group["move_mask"] = np.arange(108) >= 12
+            group["positions_scaled"][:, :36, 2] = np.tile(np.arange(36) * 10000, (7, 1))
+            residual = group.create_dataset("position_residual", (7, 108, 3), dtype="i2")
+            residual.attrs.update(divisor=100000000, units="angstrom")
+            residual[:, 0, 0] = -499
+            residual[:, 0, 1] = 500
+            residual[-1, 1, 0] = 1
+        write_public_reference(self.source, self.destination, PT_WATER, settings)
+        atoms = read(self.destination, index=-1)
+        self.assertEqual(atoms.info["reference_source"], "dynamat_v2")
+        np.testing.assert_array_equal(atoms.positions[0], [-0.00000499, -1.223445, 0.0])
+        self.assertEqual(atoms.positions[1, 0], 0.00006001)
+        self.assertEqual(apply_reference_settings(atoms, PT_WATER, settings), list(range(12)))
+        self.assertEqual(atoms.get_masses()[-1], 2.0)
+        self.assertEqual(set(atoms.calc.results), {"stress"})
+
+    def test_v2_rejects_bad_residual_and_missing_slab_constraints(self):
+        from paper_v2_configs.pt_water import PT_WATER
+
+        self.archive(PT_WATER)
+        with self.assertRaisesRegex(ValueError, "move_mask"):
+            write_public_reference(self.source, self.destination, PT_WATER, self.metadata)
+        self.archive()
+        with h5py.File(self.source, "a") as h:
+            residual = h["example"].create_dataset("position_residual", (7, 2, 3), dtype="i2")
+            residual.attrs.update(divisor=100000000, units="angstrom")
+            residual[6, 0, 0] = -501
+        with self.assertRaisesRegex(ValueError, "invalid position residual"):
+            write_public_reference(self.source, self.destination, "example", self.metadata)
+        self.assertFalse(self.destination.exists())

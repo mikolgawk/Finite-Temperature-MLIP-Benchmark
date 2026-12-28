@@ -49,8 +49,9 @@ with identical forces and the RDF and VDOS scores on both full trajectories.
 
 ## Rebuild the analysis from trajectories
 
-The [public release](reference_data.md) covers 11 of 14 paper systems and
-omits energy and force labels. Full reproduction requires the original
+The [Zenodo release](https://doi.org/10.5281/zenodo.25730319) covers 13 of 14
+paper systems. It omits the pre-existing high-pressure hydrogen trajectory
+and all energy and force labels. Full reproduction requires the original
 labelled trajectories. With those inputs, follow the paper workflow.
 
 1. [Set up the environment](installation.md) and [prepare the labelled reference trajectories](reference_data.md#import-original-labelled-trajectories).

@@ -50,8 +50,10 @@ uses stress in a separate pass over the saved configurations.
 [MD metadata](paper_v2_configs/data/ref-trajs/md_metadata.json) specifies
 settings for 19 systems. The paper analyses 14, excluding the five molecular
 crystals. The metadata specifies a one-step sampling interval for positions,
-energies and forces. [Public trajectories](docs/reference_data.md) omit
-energy and force labels. CuAu lacks reference stress. See [reference selection](docs/reference_data.md#download-the-public-release)
+energies and forces. The [Zenodo release](https://doi.org/10.5281/zenodo.25730319)
+contains 223,013 frames for 13 paper systems. It omits the high-pressure
+hydrogen trajectory and all reference energy and force labels. CuAu lacks
+reference stress. See [reference selection](docs/reference_data.md#coverage-and-system-selection)
 for the CuZrAl trajectory prefix and [Pt/water settings](docs/running_md.md#pt-and-water)
 for the masses and constraints.
 

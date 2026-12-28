@@ -19,6 +19,7 @@
     <nav class="links" aria-label="Benchmark resources">
       <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
       <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
+      <a href="https://doi.org/10.5281/zenodo.25730319">Zenodo data</a>
       <a href="#plot">Accuracy and cost</a>
       <a href="#systems">Per-system results</a>
       <a href="#benchmark">Test your model</a>
@@ -104,7 +105,7 @@
         <table id="pair-table"></table>
       </div>
       <p class="secondary">An asterisk marks a 100% failure penalty. A dash marks unavailable timing.
-        The pressure archive contains only model averages. Systems marked “Original” require the original trajectories.</p>
+        The pressure archive contains only model averages. Only high-pressure hydrogen requires an original trajectory.</p>
       <p class="links"><button id="download-systems">Download comparison (CSV)</button><a href="#rankings">Back to ranking</a></p>
     </details>
   </div>
@@ -128,8 +129,8 @@
     <p id="setup"></p>
     <p id="run-info" aria-live="polite"></p>
     <div id="originals" hidden>
-      <p class="command">Import original trajectories <button data-copy="import-data">Copy command</button></p>
-      <p class="secondary">Skip this step if the originals are already installed. Otherwise replace <code>/path/to/ref-trajs</code> with the folder or ZIP containing the <a data-doc="reference_data.md#import-original-labelled-trajectories">original files</a>.</p>
+      <p class="command">Import the hydrogen trajectory <button data-copy="import-data">Copy command</button></p>
+      <p class="secondary">Skip this step if hydrogen is already installed. Otherwise replace <code>/path/to/ref-trajs</code> with the folder or ZIP containing the <a data-doc="reference_data.md#import-original-labelled-trajectories">original hydrogen trajectory</a>.</p>
       <pre><code id="import-data"></code></pre>
     </div>
     <p class="command"><span id="check-title">Check the first frame</span> <button data-copy="check">Copy command</button></p>
@@ -150,7 +151,8 @@
     <p>For each stable run, the mean time per step is divided by the number of atoms, including fixed atoms. The reported cost gives each of these systems equal weight. A failed or physically unstable simulation receives a 100% error for each applicable observable and contributes no timing.</p>
     <p>Tiers group models by training data. They do not determine the ranking. The benchmark uses TorchSim with an ASE fallback for CHGNet.</p>
     <h3>Reference data</h3>
-    <p>The public archive covers 11 systems. CuAu, hydrogen and Pt/water require the original trajectories. Measuring energy and force RMSE requires original labelled data. Pressure measurements require a model that predicts stress.</p>
+    <p>The <a href="https://doi.org/10.5281/zenodo.25730319">Dyna-Mat v2 trajectories on Zenodo</a> (242 MB, CC BY 4.0) contain 223,013 frames for 13 systems, including CuAu and Pt/water. Only high-pressure hydrogen requires a separate original trajectory.</p>
+    <p>The public subset supports RDF and VDOS comparisons for all 13 systems and pressure comparisons for 11 with a model that predicts stress. Ranking pressure and combined error requires coverage of the full benchmark. Energy and force RMSE require labelled originals.</p>
     <p class="links"><a data-doc="reproducing_paper.md">Reproduction guide</a><a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/main/paper_v2_configs/manuscript_figures/pareto_per_atom">Source tables</a><button id="json">Download full data (JSON)</button></p>
   </details>
   <footer>
