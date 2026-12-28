@@ -247,10 +247,10 @@ function drawGraph() {
     .join("");
   $("graph").innerHTML =
     `<svg viewBox="0 0 758 436" role="group" aria-label="${labels[k]} error against cost. Select a model for system results." font-size="15">
-    <text x="70" y="23" fill="var(--ink)" font-weight="600">${labels[k]} error (%)</text>
-    <g fill="var(--secondary)">${grid.join("").replaceAll("<path ", '<path stroke="var(--line)" ')}</g>
-    <path d="M70 50V351H705" stroke="var(--secondary)" fill="none"/>
-    <text x="388" y="414" fill="var(--ink)" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
+    <text x="70" y="23" fill="#21344c" font-weight="600">${labels[k]} error (%)</text>
+    <g fill="#52657a">${grid.join("").replaceAll("<path ", '<path stroke="#dfe6ef" ')}</g>
+    <path d="M70 50V351H705" stroke="#788aa2" fill="none"/>
+    <text x="388" y="414" fill="#314660" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
     <path d="${path}" stroke="var(--accent)" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
   $("frontier").innerHTML = front
     .map(
