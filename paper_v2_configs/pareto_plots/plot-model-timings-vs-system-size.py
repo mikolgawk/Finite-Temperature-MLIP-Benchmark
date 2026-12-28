@@ -29,6 +29,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 import sys
 sys.path.insert(0, str(SCRIPT_DIR.parent))
 from system_filters import add_molecular_crystal_option
+from trajectory_io import read_pbc
 TIMING_SCRIPT = SCRIPT_DIR / "plot-model-timings.py"
 DEFAULT_TIMINGS_DIR = SCRIPT_DIR.parent / "data" / "mlip-trajs-torchsim-eager"
 DEFAULT_ACCELERATED_TIMINGS_DIR = (
@@ -110,7 +111,7 @@ def read_graph_metrics(
 		atomic_numbers = np.asarray(handle["data/atomic_numbers"][0])
 		positions = handle["data/positions"]
 		cells = handle["data/cell"]
-		pbc = np.asarray(handle["data/pbc"][:], dtype=bool)
+		pbc = np.asarray(read_pbc(handle["data/pbc"]), dtype=bool)
 
 		n_atoms = len(atomic_numbers)
 		n_frames = positions.shape[0]

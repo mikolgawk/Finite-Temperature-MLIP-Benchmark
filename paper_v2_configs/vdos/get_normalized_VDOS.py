@@ -49,6 +49,7 @@ from md_success import (
     registered_md_failure_reason,
     torchsim_md_succeeded,
 )
+from trajectory_io import read_pbc
 from system_filters import (
     DEFAULT_EXCLUDED_SYSTEM_TYPES,
     add_molecular_crystal_option,
@@ -351,8 +352,7 @@ def load_mlip_samples(
         samples = np.asarray(h5[dataset][:n_frames], dtype=np.float64)
         cell_dataset = h5["data/cell"]
         cells = np.asarray(cell_dataset[:] if cell_dataset.ndim == 2 else cell_dataset[:n_frames])
-        pbc_dataset = h5["data/pbc"]
-        pbcs = np.asarray(pbc_dataset[:] if pbc_dataset.ndim == 1 else pbc_dataset[:n_frames])
+        pbcs = read_pbc(h5["data/pbc"], n_frames)
         if "steps/positions" in h5:
             steps = np.asarray(h5["steps/positions"][:n_frames])
             if len(steps) != len(samples) or not np.all(np.diff(steps) == 1):

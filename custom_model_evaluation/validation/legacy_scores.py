@@ -19,7 +19,7 @@ V2 = Path(__file__).resolve().parents[2] / "paper_v2_configs"
 SCRIPTS = ("rdfs/get-rdf-and-results-by-system-type-same-simulation-length.py",
            "vdos/get_normalized_VDOS.py")
 SUPPORT = ("md_success.py", "metric_sources.py", "model_display_names.py", "system_filters.py",
-           "paper_models.py", "failed_md_runs.csv", "data/ref-trajs/md_metadata.json")
+           "paper_models.py", "trajectory_io.py", "failed_md_runs.csv", "data/ref-trajs/md_metadata.json")
 
 
 def _one(path):

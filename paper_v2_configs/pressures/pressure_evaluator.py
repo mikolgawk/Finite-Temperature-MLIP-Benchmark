@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from md_success import torchsim_md_succeeded
+from trajectory_io import read_pbc
 from system_filters import (
     add_molecular_crystal_option,
     include_pressure_system,
@@ -149,7 +150,7 @@ def _frames(path: Path, meta: dict[str, object], limit: int | None):
         positions = data["positions"]
         cells = data["cell"]
         numbers = np.asarray(data["atomic_numbers"][0], dtype=int)
-        pbc = np.asarray(data["pbc"], dtype=bool)
+        pbc = np.asarray(read_pbc(data["pbc"]), dtype=bool)
         steps = (
             np.asarray(handle["steps/positions"]).reshape(-1)
             if "steps/positions" in handle

@@ -175,6 +175,27 @@ class RunnerTests(unittest.TestCase):
 
 
 class AuditTests(unittest.TestCase):
+    @unittest.skipUnless(find_spec("tables"), "Requires PyTables")
+    def test_torchsim_periodic_flags(self):
+        import tables
+        from paper_v2_configs.pressures.pressure_evaluator import _frames
+        from paper_v2_configs.vdos.get_normalized_VDOS import load_mlip_samples
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trajectory.h5"
+            with tables.open_file(path, "w") as h5:
+                group = h5.create_group("/", "data")
+                # TorchSim's PyTables writer encodes bools as one-bit HDF5 bitfields.
+                h5.create_array(group, "pbc", np.array([True, False, True]))
+                h5.create_array(group, "atomic_numbers", np.array([[47]]))
+                h5.create_array(group, "cell", np.tile(np.eye(3) * 8, (2, 1, 1)))
+                h5.create_array(group, "positions", np.array([[[7., 7., 7.]], [[0., 0., 0.]]]))
+
+            _, _, _, atoms = next(_frames(path, {"timestep": 1}, 1))
+            np.testing.assert_array_equal(atoms.pbc, [True, False, True])
+            positions, _ = load_mlip_samples(path, 2)
+            np.testing.assert_allclose(positions[1, 0], [8., 0., 8.], atol=1e-12)
+
     def test_temperature_units_transient_spikes_and_invalid_states(self):
         for engine, scale in [("ase", 1000 * units.fs), ("torchsim", 1.)]:
             with self.subTest(engine=engine), TemporaryDirectory() as temp:
