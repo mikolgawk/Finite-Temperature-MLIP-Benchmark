@@ -15,7 +15,7 @@
   <header>
     <h1>Dyna-Mat benchmark</h1>
     <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
-    <p class="secondary">17 models · 14 systems · 6 material classes · 300–1,500 K</p>
+    <p class="secondary">17 models · 14 systems · <span>6 material classes</span> · <span>300–1,500 K</span></p>
     <nav class="links" aria-label="Benchmark resources">
       <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
       <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
@@ -29,7 +29,7 @@
   <div id="results">
     <section id="rankings" aria-labelledby="ranking-title">
       <h2 id="ranking-title">Model ranking</h2>
-      <p id="scope-note" aria-live="polite"></p>
+      <p id="scope-note" class="interpretation" aria-live="polite"></p>
       <div class="controls filters">
         <label>Systems <select id="scope"></select></label>
         <label>Tier <select id="tier">
@@ -42,15 +42,17 @@
         <label class="mobile-sort">Rank by <select id="mobile-metric"></select></label>
         <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search by name"></label>
       </div>
+      <p class="secondary" id="count" aria-live="polite"></p>
       <div class="table-scroll" role="region" aria-label="Model ranking" tabindex="0">
         <table id="rank">
           <caption class="sr-only">Model ranking by selected metric</caption>
           <thead></thead><tbody></tbody>
         </table>
       </div>
-      <p class="secondary" id="count" aria-live="polite"></p>
       <p class="secondary">Select a column heading to sort the table or a model to compare it with another potential.
-        Cost is the mean time per MD step per atom on an NVIDIA RTX A6000. Only completed, stable runs contribute to the timing.</p>
+        The blue bars show the selected metric relative to its largest value across all 17 models.</p>
+      <p class="secondary"><strong>Cost</strong> is the mean time per MD step per atom on an NVIDIA RTX A6000.
+        Only completed, stable runs contribute to the timing.</p>
       <p class="links"><button id="download">Download ranking (CSV)</button><a href="#methods">How the errors are calculated</a></p>
     </section>
 

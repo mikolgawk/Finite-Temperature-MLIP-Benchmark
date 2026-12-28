@@ -100,7 +100,7 @@ function drawRank() {
   $("scope-note").textContent = message;
   const head = columns.map((k) => {
     const dir = sort === k ? ` aria-sort="${descending ? "descending" : "ascending"}"` : "";
-    const arrow = sort === k ? `<span class="sort" aria-hidden="true">${descending ? "▾" : "▴"}</span>` : "";
+    const arrow = sort === k ? `<span class="sort" aria-hidden="true">${descending ? "↓" : "↑"}</span>` : "";
     const unit = metrics.includes(k)
       ? "<small>(%)</small>"
       : k === "cost"
@@ -112,16 +112,20 @@ function drawRank() {
     return `<th scope="col" class="${align}"${dir}><button data-sort="${k}" title="Sort by ${labels[k]}">${labels[k]}${arrow}${unit}</button></th>`;
   });
   $("rank").tHead.innerHTML = `<tr><th class="rank" scope="col">Rank</th>${head.join("")}</tr>`;
+  // Scale from zero across the cohort, even when a search hides some models.
+  const maximum = Math.max(...rows.map((m) => m[rankedBy] ?? 0));
   $("rank").tBodies[0].innerHTML =
     visible
       .map((m) => {
-        const cells = metrics.map((k) => {
-          const cls = k === rankedBy ? "chosen" : "";
-          const text = format(m[k]) + (m.timed === 0 ? "*" : "");
-          return `<td class="${cls}">${text}</td>`;
+        const width = maximum && m[rankedBy] !== null ? (100 * m[rankedBy]) / maximum : 0;
+        const cells = [...metrics, "cost", "timed"].map((k) => {
+          const value = k === "timed" ? `${m.timed}/${m.total}` : format(m[k], k === "cost" ? 1 : 2);
+          const penalty = metrics.includes(k) && m.timed === 0 ? "*" : "";
+          const bar = k === rankedBy ? ` class="chosen" style="--value:${width}%"` : "";
+          return `<td${bar}>${value}${penalty}</td>`;
         });
         return `<tr><td class="rank">${m.rank ?? "—"}</td><th scope="row" class="left">${link(m)}</th>
-      <td class="center">${m.tier}</td>${cells.join("")}<td class="${rankedBy === "cost" ? "chosen" : ""}">${format(m.cost, 1)}</td><td class="${rankedBy === "timed" ? "chosen" : ""}">${m.timed}/${m.total}</td></tr>`;
+      <td class="center"><span class="marker t${m.tier}">${m.tier}</span></td>${cells.join("")}</tr>`;
       })
       .join("") ||
     `<tr><td class="empty" colspan="${columns.length + 1}">No models match.<button class="text-btn" id="reset">Clear filters</button></td></tr>`;
@@ -229,10 +233,10 @@ function drawGraph() {
   }
   const dots = ordered.map((m) => {
     const number = front.indexOf(m) + 1;
-    const desc = `${esc(m.name)} · ${format(m[k])}% · ${format(m[cost], 1)} µs/step/atom`;
-    return `<g transform="translate(${x(m[cost])} ${y(m[k])})">
-      <circle class="dot t${m.tier}${number ? " numbered" : ""}" tabindex="0" role="button" aria-label="${desc}" data-point="${esc(m.id)}" r="${number ? 10 : 7}"><title>${desc}</title></circle>
-      ${number ? `<text y="4.5" text-anchor="middle" style="pointer-events:none" font-weight="700" font-size="13" fill="white">${number}</text>` : ""}</g>`;
+    const desc = `${esc(m.name)} · Tier ${m.tier} · ${format(m[k])}% · ${format(m[cost], 1)} µs/step/atom`;
+    return `<g class="t${m.tier}" transform="translate(${x(m[cost])} ${y(m[k])})">
+      <circle class="dot" tabindex="0" role="button" aria-label="${desc}" data-point="${esc(m.id)}" r="${number ? 10 : 7}"><title>${desc}</title></circle>
+      ${number ? `<text y="4.5" text-anchor="middle" style="pointer-events:none" font-weight="700" font-size="13" fill="var(--tier-ink)">${number}</text>` : ""}</g>`;
   });
   const path = front
     .map((m, i) => (i ? `H${x(m[cost])}V${y(m[k])}` : `M${x(m[cost])} ${y(m[k])}`))
@@ -243,11 +247,11 @@ function drawGraph() {
     <g fill="#52657a">${grid.join("").replaceAll("<path ", '<path stroke="#dfe6ef" ')}</g>
     <path d="M70 50V351H705" stroke="#788aa2" fill="none"/>
     <text x="388" y="414" fill="#314660" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
-    <path d="${path}" stroke="#7187a3" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
+    <path d="${path}" stroke="var(--accent)" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
   $("frontier").innerHTML = front
     .map(
       (m, i) =>
-        `<button class="model" data-model="${esc(m.id)}"><span>${i + 1}.</span> ${esc(m.name)}</button>`,
+        `<button class="model" data-model="${esc(m.id)}"><span class="marker t${m.tier}">${i + 1}</span><span class="model-name">${esc(m.name)}</span></button>`,
     )
     .join("");
   function highlight(id) {
@@ -356,6 +360,11 @@ function save(name, contents, type) {
 
 function events() {
   document.querySelectorAll("[data-doc]").forEach((a) => (a.href = docs + a.dataset.doc));
+  // Follow section links even when the browser reuses the current document.
+  window.addEventListener("hashchange", () => {
+    const section = $(location.hash.slice(1));
+    if (section?.matches("details")) section.open = true;
+  });
   for (const section of document.querySelectorAll("details[id]")) {
     const hash = "#" + section.id;
     if (location.hash === hash) section.open = true;
