@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dyna-Mat benchmark results for 17 machine-learned interatomic potentials on 14 finite-temperature systems.">
+  <link rel="canonical" href="https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/">
+  <link rel="icon" href="data:,">
+  <title>Dyna-Mat benchmark</title>
+  <style>/* STYLES */</style>
+</head>
+<body>
+<a class="skip" href="#rankings">Skip to results</a>
+<main id="top">
+  <header>
+    <h1>Dyna-Mat benchmark</h1>
+    <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
+    <p class="secondary">17 models · 14 systems · 6 material classes · 300–1,500 K</p>
+    <nav class="links" aria-label="Benchmark resources">
+      <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
+      <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
+      <a href="#plot">Accuracy and cost</a>
+      <a href="#systems">Per-system results</a>
+      <a href="#benchmark">Test your model</a>
+      <a href="#methods">Methods</a>
+    </nav>
+  </header>
+  <noscript>Enable JavaScript for the interactive tables or <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/main/paper_v2_configs/manuscript_figures/pareto_per_atom/source">download the results</a>.</noscript>
+  <div id="results">
+    <section id="rankings" aria-labelledby="ranking-title">
+      <h2 id="ranking-title">Model ranking</h2>
+      <p id="scope-note" aria-live="polite"></p>
+      <div class="controls filters">
+        <label>Systems <select id="scope"></select></label>
+        <label>Tier <select id="tier">
+          <option value="">All tiers</option>
+          <option value="1">Tier 1</option>
+          <option value="2">Tier 2</option>
+          <option value="3">Tier 3</option>
+          <option value="4">Tier 4</option>
+        </select></label>
+        <label class="mobile-sort">Rank by <select id="mobile-metric"></select></label>
+        <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search by name"></label>
+      </div>
+      <div class="table-scroll" role="region" aria-label="Model ranking" tabindex="0">
+        <table id="rank">
+          <caption class="sr-only">Model ranking by selected metric</caption>
+          <thead></thead><tbody></tbody>
+        </table>
+      </div>
+      <p class="secondary" id="count" aria-live="polite"></p>
+      <p class="secondary">Select a column heading to sort the table or a model to compare it with another potential.
+        Cost is the mean time per MD step per atom on an NVIDIA RTX A6000. Only completed, stable runs contribute to the timing.</p>
+      <p class="links"><button id="download">Download ranking (CSV)</button><a href="#methods">How the errors are calculated</a></p>
+    </section>
+
+    <section id="plot" aria-labelledby="plot-title">
+      <h2 id="plot-title">Accuracy and computational cost</h2>
+      <p>The numbered models lie on the Pareto frontier. For each of these models, a lower error comes at a higher computational cost.</p>
+      <div class="controls">
+        <label>Error metric
+          <select id="metric">
+            <option value="combined">Combined</option>
+            <option value="rdf">RDF</option>
+            <option value="vdos">VDOS</option>
+            <option value="pressure">Pressure</option>
+          </select>
+        </label>
+        <span class="secondary">Full benchmark</span>
+      </div>
+      <div class="figure">
+        <div>
+          <div id="graph"></div>
+          <div class="legend"><span class="t1">Tier 1</span><span class="t2">Tier 2</span><span class="t3">Tier 3</span><span class="t4">Tier 4</span></div>
+        </div>
+        <div class="front">
+          <h3>Pareto frontier</h3>
+          <div id="frontier"></div>
+          <p id="hover" aria-live="polite"></p>
+        </div>
+      </div>
+      <p class="secondary" id="chart-note"></p>
+      <button id="download-plot">Download plot data (CSV)</button>
+    </section>
+
+    <details id="systems">
+      <summary>Per-system results</summary>
+      <p>Select two models to compare their errors and timings. The lower value in each pair is in bold.
+        Select a system to rank all 17 models on that system.</p>
+      <div class="controls">
+        <label>Model A <select id="modelA"></select></label>
+        <label>Model B <select id="modelB"></select></label>
+        <label class="mobile-sort">Compare
+          <select id="pair-metric">
+            <option value="rdf">RDF error</option>
+            <option value="vdos">VDOS error</option>
+            <option value="cost">Cost</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-scroll" role="region" aria-label="Model comparison by system" tabindex="0">
+        <table id="pair-table"></table>
+      </div>
+      <p class="secondary">An asterisk marks a 100% failure penalty. A dash marks unavailable timing.
+        The pressure archive contains only model averages. Systems marked “Original” require the original trajectories.</p>
+      <p class="links"><button id="download-systems">Download comparison (CSV)</button><a href="#rankings">Back to ranking</a></p>
+    </details>
+  </div>
+
+  <details id="benchmark">
+    <summary>Test your model</summary>
+    <p>Choose which systems to test. Run the commands from the repository directory on Linux or WSL.</p>
+    <div class="controls">
+      <label>Model input
+        <select id="loader">
+          <option value="ase">Custom ASE calculator</option>
+          <option value="torchsim">Custom TorchSim model</option>
+          <option value="mace">MACE checkpoint</option>
+          <option value="chgnet">CHGNet checkpoint</option>
+          <option value="mattersim">MatterSim checkpoint</option>
+          <option value="demo">Pretrained CHGNet</option>
+        </select>
+      </label>
+      <label>Systems <select id="target"></select></label>
+    </div>
+    <p id="setup"></p>
+    <p id="run-info" aria-live="polite"></p>
+    <div id="originals" hidden>
+      <p class="command">Import original trajectories <button data-copy="import-data">Copy command</button></p>
+      <p class="secondary">Skip this step if the originals are already installed. Otherwise replace <code>/path/to/ref-trajs</code> with the folder or ZIP containing the <a data-doc="reference_data.md#import-original-labelled-trajectories">original files</a>.</p>
+      <pre><code id="import-data"></code></pre>
+    </div>
+    <p class="command"><span id="check-title">Check the first frame</span> <button data-copy="check">Copy command</button></p>
+    <pre><code id="check"></code></pre>
+    <p class="secondary" id="ready"></p>
+    <p class="command">Run MD and compare <button data-copy="run">Copy command</button></p>
+    <pre><code id="run"></code></pre>
+    <p>Open <code id="report-path"></code> <span id="report-info"></span> Use a new run name for each checkpoint.</p>
+    <p class="links"><a data-doc="installation.md">Installation</a><a data-doc="custom_models.md">Custom loaders</a><a data-doc="models.md">Checkpoints</a><a data-doc="reference_data.md">Reference data</a></p>
+  </details>
+
+  <details id="methods">
+    <summary>Data and methods</summary>
+    <h3>Observable errors</h3>
+    <p>The radial distribution function (RDF) describes the distances between atoms. The vibrational density of states (VDOS) describes the distribution of vibrational frequencies. Pressure error measures the mismatch between pressure histograms. All three errors are percentages.</p>
+    <p>RDF and VDOS each give equal weight to 14 systems. Pressure covers 12 because CuAu lacks reference stress and the protocol excludes the Pt/water interface. The combined score is the arithmetic mean of the three observable errors.</p>
+    <h3>Timings and failures</h3>
+    <p>For each stable run, the mean time per step is divided by the number of atoms, including fixed atoms. The reported cost gives each of these systems equal weight. A failed or physically unstable simulation receives a 100% error for each applicable observable and contributes no timing.</p>
+    <p>Tiers group models by training data. They do not determine the ranking. The benchmark uses TorchSim with an ASE fallback for CHGNet.</p>
+    <h3>Reference data</h3>
+    <p>The public archive covers 11 systems. CuAu, hydrogen and Pt/water require the original trajectories. Measuring energy and force RMSE requires original labelled data. Pressure measurements require a model that predicts stress.</p>
+    <p class="links"><a data-doc="reproducing_paper.md">Reproduction guide</a><a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/main/paper_v2_configs/manuscript_figures/pareto_per_atom">Source tables</a><button id="json">Download full data (JSON)</button></p>
+  </details>
+  <footer>
+    <p>M. J. Gawkowski et al., <i>Dyna-Mat: End-to-end benchmarking of foundation machine learning interatomic potentials in finite-temperature ensembles</i>, <a href="https://arxiv.org/abs/2607.03433">arXiv:2607.03433</a> (2026).</p>
+    <a href="#top">Back to top</a>
+  </footer>
+</main>
+<script type="application/json" id="data"><!-- DATA --></script>
+<script>/* SCRIPT */</script>
+</body>
+</html>

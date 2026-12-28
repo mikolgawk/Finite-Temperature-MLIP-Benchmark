@@ -5,7 +5,7 @@ dynamics (MD). Compare radial distribution functions (RDFs), pressure and
 vibrational density of states (VDOS) with reference trajectories, and
 measure the time per MD step per atom.
 
-[Preprint](https://arxiv.org/abs/2607.03433) · [Benchmark protocol](INFO.md) · [Changelog](CHANGELOG.md) · [Citation](CITATION.cff)
+**[Interactive benchmark](https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/)** · [Preprint](https://arxiv.org/abs/2607.03433) · [Benchmark protocol](INFO.md) · [Changelog](CHANGELOG.md) · [Citation](CITATION.cff)
 
 ## Try it on CPU
 
@@ -21,6 +21,8 @@ data. Look in `results/emt-quick/` for the trajectory and timing. Quick tests
 produce no accuracy scores.
 
 ## Benchmark your model
+
+[Generate commands for your model](https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/#benchmark) on all 14 systems, the 11 public systems or a single system.
 
 | What you have | Where to start |
 | --- | --- |
