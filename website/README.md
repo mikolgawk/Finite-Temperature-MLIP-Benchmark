@@ -25,9 +25,10 @@ The [website workflow](../.github/workflows/pages.yml) tests each pull request. 
 
 ## Review the results
 
-- **Model ranking** ranks all 17 models for the selected systems. Search and tier filters preserve the ranks within that cohort. Selecting a model opens a comparison. Click a column header to sort, or use the metric selector on a phone.
-- **Accuracy and computational cost** shows the four full-cohort Pareto plots. A lower error and shorter time are better. Selecting a point opens the corresponding model.
-- **Per-system results** compares any two models on the 14 systems. Select a system to see all models ranked on it.
+- **Leaderboard** ranks 17 models for the selected systems. Filter by tier or model name without changing the ranks. Select a column heading to sort, or a model name to compare it with another model. On a phone, scroll across the table to see every metric.
+- **Heatmap** colours each error column from purple (highest error) to yellow (lowest). The scale includes all 17 models even when filters are active. Cost dots show time per step per atom on a linear scale starting at zero.
+- **By system** compares two models across the 14 systems. Select a system to rank the models on it.
+- **Plots** shows the four Pareto plots for the full benchmark. Select a point to open the corresponding model.
 - **Test your model** generates commands for all 14 paper systems, the 13 public systems or any individual system. The website does not receive checkpoints, start simulations or upload results.
 
 ### Running all systems
@@ -36,7 +37,7 @@ The command generator defaults to the 13 systems in the [Dyna-Mat v2 Zenodo rele
 
 The check and run commands use the same explicit system keys. This prevents a full run from silently dropping unavailable systems and keeps the public selection at 13 even when hydrogen is installed. Look for `14/14 systems ready` or `13/13 systems ready` before launching MD. Each selection writes to a separate results directory (`my-model-all`, `my-model-public` or `my-model` for a single system). Use a new name if you change models or switch individual systems.
 
-Each results section has a CSV download for the current selection. The full JSON download includes all model–system records and the SHA-256 hashes of the source files.
+Each results section has a CSV download for the current selection. The **Data** menu links to Zenodo, source tables and the full JSON download. The JSON file includes all model–system records and the SHA-256 hashes of the source files.
 
 ## Sources and coverage
 

@@ -55,6 +55,25 @@ function rowsFor(scope) {
   });
 }
 
+// Viridis from high error to low error. Match the legend to the cell colours.
+const palette = ["#440154", "#472d7b", "#3b528b", "#2c728e", "#21918c", "#28ae80", "#5ec962", "#addc30", "#fde725"];
+const colours = palette.map((hex) => hex.slice(1).match(/../g).map((pair) => parseInt(pair, 16)));
+function heatStyle(value, [low, high]) {
+  if (value === null || low === high || !$("heatmap").checked) return "";
+  const pos = ((high - value) / (high - low)) * (colours.length - 1);
+  const i = Math.min(Math.floor(pos), colours.length - 2);
+  const rgb = colours[i].map((v, c) => Math.round(v + (pos - i) * (colours[i + 1][c] - v)));
+  // Use the higher-contrast foreground at every point along the scale.
+  const linear = rgb.map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const luminance = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
+  return ` class="shaded" style="background:rgb(${rgb.join(",")});color:${luminance > .179 ? "black" : "white"}"`;
+}
+
+function resetFilters() {
+  $("query").value = "";
+  document.querySelector('input[name="tier"][value=""]').checked = true;
+}
+
 function drawRank() {
   const scope = $("scope").value;
   const full = scope === "all";
@@ -65,8 +84,6 @@ function drawRank() {
     descending = false;
   }
   const rankedBy = ["tier", "name"].includes(sort) ? metrics[0] : sort;
-  $("mobile-metric").innerHTML = selectOptions([...metrics, "cost", "timed"].map((k) => [k, labels[k]]));
-  $("mobile-metric").value = rankedBy;
   const rows = rowsFor(scope);
   for (const row of rows) {
     const value = row[rankedBy];
@@ -80,8 +97,9 @@ function drawRank() {
           ).length;
   }
   const query = $("query").value.toLowerCase().trim();
+  const tier = document.querySelector('input[name="tier"]:checked').value;
   const visible = rows.filter(
-    (r) => (!$("tier").value || r.tier === Number($("tier").value)) && r.name.toLowerCase().includes(query),
+    (r) => (!tier || r.tier === Number(tier)) && r.name.toLowerCase().includes(query),
   );
   visible.sort((a, b) => {
     const x = a[sort],
@@ -91,50 +109,52 @@ function drawRank() {
     return (descending ? -diff : diff) || a.name.localeCompare(b.name);
   });
 
-  const single = systems.find((s) => s.id === scope);
-  let message = "The combined error is the mean of the RDF, VDOS and pressure errors. Lower values are better.";
-  if (!full) {
-    const info = single
-      ? `${single.group} · ${single.atoms} atoms · ${format(single.frames, 0)} reference frames. `
-      : `${publicSystems.length} systems with reference trajectories on Zenodo. `;
-    message = info + "Pressure and combined rankings require the full benchmark.";
-    if (single && !single.public) message += " This system requires its original trajectory.";
-    if (single && single.label === "Hydrogen") message += " An asterisk marks a 100% failure penalty.";
-  }
-  $("scope-note").textContent = message;
-  const head = columns.map((k) => {
+  const group = selection(scope);
+  const single = group.length === 1 ? group[0] : null;
+  const temps = group.map((s) => s.kelvin);
+  const temperatureRange = single ? "" : ` · ${format(Math.min(...temps), 0)}–${format(Math.max(...temps), 0)} K`;
+  const summary = single
+    ? `${single.group} · ${single.atoms} atoms · ${format(single.frames, 0)} frames`
+    : `${group.length} systems · ${new Set(group.map((s) => s.group)).size} material classes`;
+  const count = visible.length === rows.length ? rows.length : `${visible.length} of ${rows.length}`;
+  $("count").innerHTML = `<strong>${count} models</strong> · ${esc(summary)}<span class="temperatures">${temperatureRange}</span>`;
+  $("reset").hidden = !query && !tier;
+  $("scale").hidden = !$("heatmap").checked;
+  const notes = [];
+  if (rankedBy !== sort) notes.push(`Ranks use ${labels[rankedBy]} error.`);
+  if (full) notes.push("Combined error is the mean of RDF, VDOS and pressure errors. Lower is better.");
+  else notes.push("Pressure and combined rankings require the full benchmark.");
+  if (single && !single.public) notes.push("This system requires its original trajectory.");
+  if (single && rows.some((m) => !m.timed)) notes.push("An asterisk marks a 100% failure penalty.");
+  $("scope-note").textContent = notes.join(" ");
+
+  // Keep the existing CSV order, with the cost plot at the right edge of the table.
+  const fields = ["name", ...metrics, "tier", "timed", "cost"];
+  const head = fields.map((k) => {
     const dir = sort === k ? ` aria-sort="${descending ? "descending" : "ascending"}"` : "";
-    const arrow = sort === k ? `<span class="sort" aria-hidden="true">${descending ? "↓" : "↑"}</span>` : "";
-    const unit = metrics.includes(k)
-      ? "<small>(%)</small>"
-      : k === "cost"
-        ? "<small>µs/step/atom</small>"
-        : k === "timed"
-          ? "<small>systems</small>"
-          : "";
-    const align = k === "name" ? "left" : k === "tier" ? "center" : k === rankedBy ? "chosen" : "";
-    return `<th scope="col" class="${align}"${dir}><button data-sort="${k}" title="Sort by ${labels[k]}">${labels[k]}${arrow}${unit}</button></th>`;
+    const unit = metrics.includes(k) ? "%" : k === "cost" ? "µs/step/atom" : k === "timed" ? "systems" : "";
+    const cls = k === "name" ? "name" : k === "cost" ? "timing" : "";
+    return `<th scope="col" class="${cls}"${dir}><button data-sort="${k}" title="Sort by ${labels[k]}"><span>${labels[k]}</span>${unit ? `<small>${unit}</small>` : ""}</button></th>`;
   });
   $("rank").tHead.innerHTML = `<tr><th class="rank" scope="col">Rank</th>${head.join("")}</tr>`;
-  // Scale from zero across the cohort, even when a search hides some models.
-  const maximum = Math.max(...rows.map((m) => m[rankedBy] ?? 0));
+  // Neither searching nor filtering by tier changes the scale or the ranking.
+  const limits = {};
+  for (const k of metrics) {
+    const scores = rows.map((row) => row[k]).filter((v) => v !== null);
+    limits[k] = [Math.min(...scores), Math.max(...scores)];
+  }
+  const maximum = Math.max(...rows.map((m) => m.cost ?? 0));
   $("rank").tBodies[0].innerHTML =
-    visible
-      .map((m) => {
-        const width = maximum && m[rankedBy] !== null ? (100 * m[rankedBy]) / maximum : 0;
-        const cells = [...metrics, "cost", "timed"].map((k) => {
-          const value = k === "timed" ? `${m.timed}/${m.total}` : format(m[k], k === "cost" ? 1 : 2);
-          const penalty = metrics.includes(k) && m.timed === 0 ? "*" : "";
-          const bar = k === rankedBy ? ` class="chosen" style="--value:${width}%"` : "";
-          return `<td${bar}>${value}${penalty}</td>`;
-        });
-        return `<tr><td class="rank">${m.rank ?? "—"}</td><th scope="row" class="left">${link(m)}</th>
-      <td class="center"><span class="marker t${m.tier}">${m.tier}</span></td>${cells.join("")}</tr>`;
-      })
-      .join("") ||
-    `<tr><td class="empty" colspan="${columns.length + 1}">No models match.<button class="text-btn" id="reset">Clear filters</button></td></tr>`;
-  $("count").textContent =
-    `${visible.length} of 17 models · Ranked by ${labels[rankedBy].toLowerCase()}${rankedBy === "timed" ? " systems" : rankedBy === "cost" ? "" : " error"}`;
+    visible.map((m) => {
+      const errors = metrics.map((k) =>
+        `<td${heatStyle(m[k], limits[k])}>${format(m[k])}${m.timed === 0 ? "*" : ""}</td>`
+      ).join("");
+      const cost = m.cost === null ? "—" :
+        `<span class="cost"><i aria-hidden="true" style="--position:${maximum ? 100 * m.cost / maximum : 0}%"></i>${format(m.cost, 1)}</span>`;
+      return `<tr><td class="rank">${m.rank ?? "—"}</td><th scope="row" class="name">${link(m)}</th>
+        ${errors}<td><span class="marker t${m.tier}">${m.tier}</span></td>
+        <td>${m.timed} / ${m.total}</td><td>${cost}</td></tr>`;
+    }).join("") || `<tr><td class="empty" colspan="${fields.length + 1}">No models match.</td></tr>`;
   const names = { name: "model", cost: "us_per_step_per_atom", timed: "timed_systems", tier: "tier" };
   tables.rankings = [
     ["scope", "rank_by", "rank", ...columns.map((k) => names[k] || k + "_error_pct"), "selected_systems"],
@@ -147,7 +167,6 @@ function drawSystems() {
   const a = model($("modelA").value),
     b = model($("modelB").value);
   const cols = ["rdf", "vdos", "cost"];
-  $("pair-table").dataset.metric = $("pair-metric").value;
   tables.systems = [
     [
       "system",
@@ -184,13 +203,14 @@ function drawSystems() {
       const best = r[k] !== null && other[k] !== null && r[k] < other[k];
       return `<td class="${k} ${best ? "best" : ""}">${format(r[k], k === "cost" ? 1 : 2)}${k !== "cost" && r.cost === null ? "*" : ""}</td>`;
     }
-    return `<tr><th scope="row"><button class="model" data-system="${esc(s.id)}">${systemName(s)}</button><small>${s.group}</small><small class="mobile-meta">${s.atoms} atoms · ${s.public ? "Public" : "Original"}</small></th>
-      <td>${s.atoms}</td><td>${s.public ? "Public" : "Original"}</td>${cols.map((k) => cell(x, y, k) + cell(y, x, k)).join("")}</tr>`;
+    return `<tr><th scope="row" class="name"><button class="model" data-system="${esc(s.id)}">${systemName(s)}</button><small>${s.group}</small></th>
+      ${cols.map((k) => cell(x, y, k) + cell(y, x, k)).join("")}<td>${s.atoms}</td><td>${s.public ? "Public" : "Original"}</td></tr>`;
   });
   $("pair-table").innerHTML =
     `<caption class="sr-only">Model A is ${esc(a.name)}. Model B is ${esc(b.name)}.</caption>
-    <thead><tr><th rowspan="2">System</th><th rowspan="2">Atoms</th><th rowspan="2">Data</th>
-    <th class="rdf" colspan="2">RDF (%)</th><th class="vdos" colspan="2">VDOS (%)</th><th class="cost" colspan="2">Cost (µs/step/atom)</th></tr>
+    <thead><tr><th class="name" rowspan="2">System</th>
+    <th class="rdf" colspan="2">RDF (%)</th><th class="vdos" colspan="2">VDOS (%)</th><th class="cost" colspan="2">Cost (µs/step/atom)</th>
+    <th rowspan="2">Atoms</th><th rowspan="2">Data</th></tr>
     <tr>${cols.map((k) => `<th class="${k}" title="${esc(a.name)}">A</th><th class="${k}" title="${esc(b.name)}">B</th>`).join("")}</tr></thead>
     <tbody>${body.join("")}</tbody>`;
 }
@@ -199,20 +219,16 @@ function explore(id) {
   if ($("modelB").value === id) $("modelB").value = $("modelA").value;
   $("modelA").value = id;
   drawSystems();
-  $("systems").open = true;
-  $("modelA").focus({ preventScroll: true });
-  $("systems").scrollIntoView();
+  location.hash = "systems";
 }
 
 function showSystem(id) {
-  $("tier").value = "";
-  $("query").value = "";
+  resetFilters();
   $("scope").value = id;
   sort = "rdf";
   descending = false;
   drawRank();
-  $("scope").focus({ preventScroll: true });
-  $("rankings").scrollIntoView();
+  location.hash = "rankings";
 }
 
 // The frontier and the metric-specific timing populations come from the paper.
@@ -247,11 +263,11 @@ function drawGraph() {
     .join("");
   $("graph").innerHTML =
     `<svg viewBox="0 0 758 436" role="group" aria-label="${labels[k]} error against cost. Select a model for system results." font-size="15">
-    <text x="70" y="23" fill="#21344c" font-weight="600">${labels[k]} error (%)</text>
-    <g fill="#52657a">${grid.join("").replaceAll("<path ", '<path stroke="#dfe6ef" ')}</g>
-    <path d="M70 50V351H705" stroke="#788aa2" fill="none"/>
-    <text x="388" y="414" fill="#314660" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
-    <path d="${path}" stroke="var(--accent)" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
+    <text x="70" y="23" fill="var(--ink)" font-weight="600">${labels[k]} error (%)</text>
+    <g fill="var(--muted)">${grid.join("").replaceAll("<path ", '<path stroke="var(--line)" ')}</g>
+    <path d="M70 50V351H705" stroke="var(--axis)" fill="none"/>
+    <text x="388" y="414" fill="var(--ink)" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
+    <path d="${path}" stroke="var(--link)" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
   $("frontier").innerHTML = front
     .map(
       (m, i) =>
@@ -362,20 +378,53 @@ function save(name, contents, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+function showPage() {
+  const requested = $(location.hash.slice(1))?.closest("main section");
+  const active = requested || $("rankings");
+  for (const section of document.querySelectorAll("main section")) section.hidden = section !== active;
+  for (const link of document.querySelectorAll("header nav > a")) {
+    if (link.hash === "#" + active.id) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  $("data-menu").open = false;
+  window.scrollTo(0, 0);
+}
+
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  $("theme").setAttribute("aria-pressed", String(dark));
+}
+
 function events() {
   document.querySelectorAll("[data-doc]").forEach((a) => (a.href = docs + a.dataset.doc));
-  // Follow section links even when the browser reuses the current document.
-  window.addEventListener("hashchange", () => {
-    const section = $(location.hash.slice(1));
-    if (section?.matches("details")) section.open = true;
-  });
-  for (const section of document.querySelectorAll("details[id]")) {
-    const hash = "#" + section.id;
-    if (location.hash === hash) section.open = true;
-    for (const anchor of document.querySelectorAll(`a[href="${hash}"]`)) {
-      anchor.addEventListener("click", () => { section.open = true; });
-    }
+  window.addEventListener("hashchange", showPage);
+  showPage();
+  for (const table of document.querySelectorAll(".table-scroll")) {
+    const hint = table.closest("section").querySelector(".scroll-hint");
+    const observer = new ResizeObserver(() => {
+      hint.hidden = table.scrollWidth <= table.clientWidth;
+    });
+    observer.observe(table);
+    observer.observe(table.querySelector("table"));
   }
+  const menu = $("data-menu");
+  document.addEventListener("click", (event) => {
+    if (menu.open && !menu.querySelector("summary").contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  });
+  // Storage can be unavailable in a standalone local file.
+  try { setTheme(localStorage.getItem("dyna-mat-theme") === "dark"); } catch {}
+  $("theme").onclick = () => {
+    const dark = !document.documentElement.classList.contains("dark");
+    setTheme(dark);
+    try { localStorage.setItem("dyna-mat-theme", dark ? "dark" : "light"); } catch {}
+  };
+  $("scale").querySelector("i").style.background = `linear-gradient(to right, ${palette.join(",")})`;
   $("rank").tHead.onclick = (e) => {
     const button = e.target.closest("[data-sort]");
     if (!button) return;
@@ -390,21 +439,15 @@ function events() {
     descending = false;
     drawRank();
   };
-  $("tier").onchange = $("query").oninput = drawRank;
+  $("tier").onchange = $("heatmap").onchange = $("query").oninput = drawRank;
   $("metric").onchange = drawGraph;
-  $("mobile-metric").onchange = () => {
-    sort = $("mobile-metric").value;
-    descending = sort === "timed";
-    drawRank();
-  };
   $("results").addEventListener("click", (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
     if (btn.dataset.model) explore(btn.dataset.model);
     if (btn.dataset.system) showSystem(btn.dataset.system);
     if (btn.id === "reset") {
-      $("query").value = "";
-      $("tier").value = "";
+      resetFilters();
       drawRank();
       $("query").focus();
     }
@@ -418,7 +461,6 @@ function events() {
       drawSystems();
     };
   }
-  $("pair-metric").onchange = drawSystems;
   $("target").onchange = $("loader").onchange = generateCommand;
   for (const button of document.querySelectorAll("[data-copy]")) {
     const original = button.innerHTML;

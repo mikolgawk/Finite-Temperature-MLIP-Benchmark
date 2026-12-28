@@ -13,6 +13,8 @@ class Elements(HTMLParser):
         self.ids = []
         self.targets = []
         self.scripts = []
+        self.panels = {}
+        self.tiers = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -20,6 +22,10 @@ class Elements(HTMLParser):
             self.ids.append(attrs["id"])
         if attrs.get("href", "").startswith("#"):
             self.targets.append(attrs["href"][1:])
+        if tag == "section":
+            self.panels[attrs["id"]] = "hidden" not in attrs
+        if tag == "input" and attrs.get("name") == "tier":
+            self.tiers.append((attrs["value"], "checked" in attrs))
         if tag == "script" and "src" in attrs:
             self.scripts.append(attrs["src"])
 
@@ -35,6 +41,15 @@ class WebsiteTests(unittest.TestCase):
         self.assertIn('href="https://doi.org/10.5281/zenodo.25730319"', page)
         embedded = page.split('id="data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(embedded), load_data())
+
+    def test_leaderboard_navigation_and_filters(self):
+        doc = Elements()
+        doc.feed(render())
+        self.assertEqual(doc.panels, {"rankings": True, "systems": False, "plot": False,
+                                      "benchmark": False, "methods": False})
+        self.assertTrue(doc.panels.keys() <= set(doc.targets))
+        tiers = {str(model["tier"]) for model in load_data()["models"]}
+        self.assertCountEqual(doc.tiers, [("", True)] + [(tier, False) for tier in tiers])
 
     def test_coverage_and_penalties(self):
         data = load_data()
