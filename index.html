@@ -5,178 +5,143 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Dyna-Mat benchmark results for 17 machine-learned interatomic potentials on 14 finite-temperature systems.">
   <link rel="canonical" href="https://mikolgawk.github.io/Finite-Temperature-MLIP-Benchmark/">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23182f3a' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23ffc34d' stroke-width='4' d='M2 20h4c4 0 3-13 7-13s3 16 7 16 3-9 7-9h3'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:,">
   <title>Dyna-Mat benchmark</title>
-  <style>/* The masthead and rules borrow from printed scientific manuals. */
+  <style>/* Document layout and type follow the CPOSS results page. */
 :root {
   color-scheme: light;
-  --paper: #faf7ed;
-  --ink: #182f3a;
-  --line: #c9c7b9;
-  --secondary: #515d5c;
-  --link: #124f76;
-  --accent: #a5341a;
-  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font: 100%/1.5 var(--sans);
-  color: var(--ink);
-  background: var(--paper);
+  font: 100%/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #202833;
+  background: white;
+  font-synthesis: none;
+  --accent: #376ac0;
+  --line: #dce1e6;
+  --secondary: #5a6572;
+  --link: #2159a6;
 }
 
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
-main { max-width: 67rem; margin: auto; padding: 2.1rem 1.75rem 3.5rem; }
-h1 { font: bold 1.125rem/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
-h1 span {
-  display: inline-block; transform: skewX(-10deg);
-  font: 900 3.5rem/.98 var(--sans); text-transform: none; letter-spacing: -.065em;
-  padding-right: .13em; -webkit-text-stroke: .022em;
+main { max-width: 65rem; margin: auto; padding: 2.25rem 1.75rem 3.5rem; }
+h1 { font-size: 1.875rem; line-height: 1.3; font-weight: 650; }
+strong { font-weight: 600; }
+h2 { font-size: 1.3125rem; line-height: 1.4; font-weight: 600; }
+h3 { font-size: 1.0625rem; font-weight: 600; margin: 1rem 0 .35rem; }
+p { max-width: 92ch; margin: .5625rem 0; }
+header p { margin-top: .4375rem; }
+header .secondary { text-wrap: balance; }
+header .secondary span { white-space: nowrap; }
+section { margin: 1.875rem 0 2.125rem; }
+.interpretation {
+  padding: .5rem .8125rem; color: #4a3a1c; background: #fbf7ef; border-left: 3px solid #b0812f;
+  font-size: .9375rem; font-weight: 500;
 }
-h2 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.035em; }
-h3 { font-size: 1.125rem; margin: 1rem 0 .35rem; letter-spacing: -.015em; }
-p { max-width: 92ch; margin: .55rem 0; }
-.masthead { display: grid; grid-template-columns: minmax(0, 1fr) 28%; gap: 0 3%; }
-.masthead p { margin: .55rem 0 0; }
-.waves { grid-area: 1 / 2 / 4 / 3; align-self: end; width: 100%; }
-.stats { font: bold .8125rem/1.55 var(--mono); color: var(--secondary); }
-.stats span { display: inline-block; }
-.stats span + span::before { content: "/"; margin: 0 .65em 0 .35em; color: var(--accent); }
-section { margin: 1.6rem 0 2rem; }
-section, details { scroll-margin-top: 1.2rem; }
-.secondary, footer { color: var(--secondary); font-size: .9rem; }
-.links { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1.25rem; max-width: none; }
-nav {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-  gap: .5rem 1.25rem; margin-top: 1.1rem; padding: .55rem 0;
-  border-top: 3px solid; border-bottom: 1px solid; font-size: .9375rem;
-}
-nav a { color: var(--ink); font-weight: bold; text-decoration: none; }
-nav a[href="#benchmark"] { color: var(--accent); }
-.sources a { font: .875rem/1.5 var(--mono); }
-.sources a::after { content: "↗"; padding-left: .25em; }
-a, button { color: var(--link); text-decoration: underline; text-underline-offset: .17em; }
+section, details { scroll-margin-top: 1.5rem; }
+.secondary, footer { color: var(--secondary); font-size: .875rem; }
+.links { display: flex; flex-wrap: wrap; gap: .3125rem 1.25rem; max-width: none; }
+nav a[href="#benchmark"] { font-weight: 600; }
+a, button { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 button { font: inherit; padding: 0; background: none; border: 0; cursor: pointer; text-align: inherit; }
-button:hover, a:hover { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; }
+button:hover, a:hover { color: #123d79; text-decoration-thickness: 2px; }
 button:disabled { color: var(--secondary); cursor: default; text-decoration: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .sr-only, .skip {
   position: absolute; width: 1px; height: 1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.skip:focus { clip-path: none; width: auto; height: auto; padding: .5rem; background: var(--paper); z-index: 5; }
+.skip:focus { clip-path: none; width: auto; height: auto; padding: .5rem; background: white; z-index: 5; }
 
-.ranking-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
-#count { font: .8125rem/1.4 var(--mono); margin: 0; }
-.interpretation { margin-top: .4rem; font-size: .95rem; }
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem 1.6rem; margin: 1rem 0; }
-label {
-  display: flex; align-items: center; gap: .65rem; max-width: 100%;
-  font: bold .8125rem/1.5 var(--mono); letter-spacing: .045em; text-transform: uppercase;
-}
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 1.0625rem 0; }
+label { display: flex; align-items: center; gap: .6rem; color: #434e5a; font-size: .875rem; max-width: 100%; }
 select, input {
-  min-height: 2.25rem; max-width: 100%; min-width: 0;
-  padding: .375rem .625rem; border: 1px solid var(--ink); border-radius: 0;
-  box-shadow: 2px 2px 0 #c6c4b6;
-  background: #fffef9; color: var(--ink); font: 1rem/normal var(--sans);
+  min-height: 2.375rem; max-width: 100%; min-width: 0;
+  padding: .375rem .625rem; border: 1px solid #bfc7d0; border-radius: 3px;
+  background: white; color: #202833; font: 1rem/normal -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 select {
   appearance: none; padding-right: 1.875rem; cursor: pointer;
-  background: #fffef9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M0 0h12L6 7z' fill='%23182f3a'/%3E%3C/svg%3E") right .6rem center no-repeat;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23434e5a' stroke-width='1.4'/%3E%3C/svg%3E") right .6rem center no-repeat;
 }
-input[type=search] { width: 13rem; }
+input[type=search] { width: 12rem; }
 #scope { width: 14rem; }
 .mobile-sort, #pair-table .mobile-meta { display: none; }
 
-.table-scroll { max-width: 100%; overflow-x: auto; margin: 1.2rem 0 .875rem; border-bottom: 2px solid; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9375rem; }
-th, td { padding: .57rem .75rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-td { font-family: var(--mono); }
-thead th { font-size: .9rem; line-height: 1.3; background: var(--ink); color: var(--paper); vertical-align: middle; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: .875rem 0; }
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .75rem .8125rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+thead th { font-size: .875rem; font-weight: 600; background: #f5f6f7; color: #3a4652; vertical-align: middle; }
 thead th button { color: inherit; text-decoration: none; }
-thead th button:hover { color: inherit; }
-thead th button:focus-visible { outline-color: currentColor; }
-thead th.chosen { color: var(--ink); background: #f3ba50; }
-#rank td.chosen { position: relative; font-weight: bold; background: #f9ebc9; }
+thead th button:hover { color: #123d79; text-decoration: underline; }
+thead th.chosen { color: #234f89; background: #e8eff9; }
+#rank td.chosen { position: relative; color: #234f89; font-weight: 500; }
 #rank td.chosen::after {
-  content: ""; position: absolute; left: .75rem; right: .75rem; bottom: .27rem; height: 4px;
-  background: repeating-linear-gradient(to right, transparent 0 5px, #f9ebc9 5px 6px),
-              linear-gradient(to right, #b44629 var(--value), #e4d3aa var(--value));
+  content: ""; position: absolute; left: .75rem; right: .75rem; bottom: .45rem;
+  height: 3px; background: linear-gradient(to right, #729ad0 var(--value), #e3ecf8 var(--value));
 }
-th small { display: block; color: var(--secondary); font-size: .75rem; font-weight: 400; }
-thead th small { color: inherit; }
+th small { display: block; font-size: .75rem; color: var(--secondary); font-weight: 400; }
 th[scope=row], .left { text-align: left; font-weight: 500; }
-thead .left { font-weight: bold; }
+thead .left { font-weight: 600; }
 .center, .rank { text-align: center; }
-.sort { margin-left: .3rem; }
-tbody tr:nth-child(even) { background: #efefe5; }
-tbody tr:hover, tbody tr:focus-within { background: #d9e7e1; }
+.sort { color: #657c99; margin-left: .35rem; }
+tbody tr:hover, tbody tr:focus-within { background: #f2f6fc; }
 tbody .rank { color: var(--secondary); }
-td.empty { white-space: normal; padding: 1.5rem 0; text-align: center; }
+td.empty { padding: 1.5rem 0; text-align: center; }
 .empty button { margin-left: 1rem; }
 #pair-table thead th { text-align: center; vertical-align: middle; }
 #pair-table thead th:first-child[rowspan] { text-align: left; }
 #pair-table td { text-align: center; }
-.best { font-weight: bold; background: #dceddf; color: #184939; }
+.best { font-weight: 650; background: #edf6f1; color: #205739; }
 
-/* Retain the paper's tier colours in both the table and the plot. */
+.figure { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 1.5rem; align-items: center; }
+#graph { overflow-x: auto; }
+#graph svg { display: block; width: 100%; min-width: 33rem; }
+.front h3 { margin: 0 0 .5rem; }
+#frontier button { text-decoration: none; display: flex; align-items: center; gap: .55rem; margin: .45rem 0; font-size: .9375rem; text-align: left; }
+#frontier .model-name { text-decoration: underline; }
+.marker {
+  display: inline-block; flex: none; width: 1.35rem; line-height: 1.35rem; border-radius: 50%;
+  background: var(--tier); color: var(--tier-ink); font-size: .8125rem; font-weight: 650; text-align: center;
+}
+#hover { font-size: .9rem; margin-top: 1rem; min-height: 6rem; }
+.legend { display: flex; justify-content: center; gap: 1.25rem; font-size: .9rem; }
+.legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; background: var(--tier); border-radius: 50%; margin-right: .4rem; }
+/* Match the manuscript palette. Use dark text on the lighter green and orange. */
 .t1 { --tier: #55a868; --tier-ink: #112331; }
 .t2 { --tier: #dd8452; --tier-ink: #112331; }
 .t3 { --tier: #c44e52; --tier-ink: white; }
 .t4 { --tier: #4c72b0; --tier-ink: white; }
-.marker {
-  display: inline-block; flex: none; width: 1.35rem; text-align: center;
-  font: bold .8125rem/1.35rem var(--mono); background: var(--tier); color: var(--tier-ink);
-}
-.figure { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 1.5rem; align-items: center; }
-#graph svg { display: block; width: 100%; font-family: var(--mono); }
-.front h3 { margin: 0 0 .5rem; }
-#frontier button { text-decoration: none; display: flex; align-items: center; gap: .55rem; margin: .45rem 0; font-size: .9375rem; text-align: left; }
-#frontier .model-name { text-decoration: underline; }
-#hover { font: .875rem/1.55 var(--mono); margin-top: 1rem; min-height: 6rem; }
-.legend { display: flex; justify-content: center; gap: 1.25rem; font-size: .9rem; }
-.legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; background: var(--tier); margin-right: .4rem; }
-.legend span::before, #frontier .marker { border-radius: 50%; }
-.dot { fill: var(--tier); stroke: var(--paper); stroke-width: 1.4; cursor: pointer; }
-.dot.active, .dot:hover, .dot:focus { stroke: var(--ink); stroke-width: 2.2; outline: none; }
+.dot { fill: var(--tier); stroke: white; stroke-width: 1.4; cursor: pointer; }
+.dot.active, .dot:hover, .dot:focus { stroke: #253340; stroke-width: 2.2; outline: none; }
 
-#plot, details, footer { margin-top: 1.5rem; border-top: 1px solid var(--ink); padding-top: 1rem; }
-summary { width: fit-content; cursor: pointer; font-weight: bold; font-size: 1.125rem; }
-summary::marker { color: var(--accent); }
-summary:hover { color: var(--accent); }
+details, footer { margin-top: 1.45rem; border-top: 1px solid var(--line); padding-top: 1.05rem; }
+summary { width: fit-content; cursor: pointer; font-size: 1rem; font-weight: 550; color: #303e4d; }
 details[open] summary { margin-bottom: .8rem; }
-.command { margin: 1rem 0 .45rem; font-weight: bold; }
+.command { margin: 1rem 0 .45rem; font-weight: 600; }
 .command button { font-size: .875rem; font-weight: 400; margin-left: .75rem; }
-pre { margin: .4rem 0 1rem; padding: .65rem .8rem; background: #e6ebe2; border-left: 3px solid #318578; white-space: pre-wrap; }
-code { font: .88rem/1.5 var(--mono); overflow-wrap: anywhere; }
-footer { border-top-width: 3px; }
+pre { margin: .4rem 0 1rem; padding: .65rem .8rem; background: #f2f6fc; border-left: 3px solid #729ad0; color: #20374e; white-space: pre-wrap; }
+code { font: .88rem/1.5 Consolas, "Liberation Mono", monospace; overflow-wrap: anywhere; }
 footer p { max-width: none; margin-top: 0; }
 
-@media (max-width: 64rem) {
-  th, td { padding: .55rem .45rem; }
+@media (max-width: 62rem) {
+  th, td { padding: .7rem .45rem; }
   .figure { grid-template-columns: minmax(0, 1fr); }
   #frontier { display: flex; gap: .3rem 1.15rem; flex-wrap: wrap; }
   #hover { min-height: 0; }
-  .masthead { grid-template-columns: minmax(0, 1fr) 26%; gap: 0 2%; }
-  .masthead p { text-wrap: balance; }
-  .sources a { font-size: .8125rem; }
-  nav .links { gap: .4rem 1rem; }
 }
 
 @media (max-width: 55rem) {
   main { padding: 1.5rem 1rem 2.5rem; }
-  h1 span { font-size: 2.875rem; }
-  h2 { font-size: 1.4rem; }
-  section { margin: 1.25rem 0; }
-  nav { flex-direction: column; align-items: start; }
-  .masthead { grid-template-columns: max-content minmax(0, 1fr); column-gap: .75rem; }
-  .masthead p { grid-column: 1 / -1; text-wrap: wrap; }
-  .waves { grid-row: 1; max-width: 9rem; place-self: center end; }
+  h1 { font-size: 1.625rem; }
+  h2 { font-size: 1.25rem; }
+  section { margin: 1.4rem 0; }
   .mobile-sort { display: flex; }
-  .controls { display: grid; gap: .75rem 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filters label { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters label { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
   .filters #scope { width: 100%; }
   .controls select, .controls input[type=search] { width: 100%; }
   .controls label { white-space: nowrap; }
+  .filters .mobile-sort { order: 2; }
+  .filters label:last-child { order: 1; }
   #rank tr > :not(.rank, .left, .center, .chosen, .empty) { display: none; }
   #rank .center { width: 3.1rem; }
   #rank { table-layout: fixed; }
@@ -191,27 +156,15 @@ footer p { max-width: none; margin-top: 0; }
   #pair-table th[rowspan]:nth-child(2), #pair-table th[rowspan]:nth-child(3) { display: none; }
   #pair-table .mobile-meta { display: block; }
 }
-@media (max-width: 45rem) {
-  .ranking-heading { display: block; }
-  #count { margin-top: .35rem; }
-}
+
 @media (max-width: 38rem) {
-  main { padding-top: 1rem; }
-  h1 { font-size: clamp(.6875rem, 3.3vw, .8rem); }
-  h1 span { font-size: clamp(1.625rem, 8.85vw, 2.75rem); }
-  .masthead p { font-size: .9375rem; }
-  .masthead .stats { font-size: .75rem; }
-  nav { margin-top: .75rem; gap: .75rem; font-size: .925rem; }
-  nav .sections { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  nav .sources { width: 100%; }
-  .sources a { font-size: .8rem; }
-  .interpretation { font-size: .9rem; }
-  .controls { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
-  .filters { margin: .875rem 0; grid-template-columns: 1.1fr 1fr; gap: .5rem 1rem; }
-  .filters input, .filters select { padding-left: .45rem; }
-  #count { font-size: .75rem; }
-  .controls label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; font-size: .75rem; }
-  #rankings .table-scroll { margin-top: 1rem; }
+  h1 { font-size: clamp(1.375rem, 7vw, 1.625rem); }
+  nav.links { display: grid; grid-template-columns: 1fr 1fr; font-size: .9rem; }
+  .interpretation { font-size: .875rem; }
+  .controls { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  .filters { margin: .875rem 0; }
+  #count { font-size: .8125rem; }
+  .controls label { display: grid; grid-template-columns: 5rem minmax(0, 1fr); }
   .links { column-gap: 1rem; }
   table { font-size: .875rem; }
   th, td { padding: .625rem .3rem; }
@@ -225,29 +178,11 @@ footer p { max-width: none; margin-top: 0; }
   .legend { gap: .75rem; font-size: .825rem; }
   .legend span::before { margin-right: .25rem; }
 }
-/* Keep the entire cost axis visible on a phone. The points use local SVG coordinates. */
-@media (max-width: 35rem) {
-  #graph svg { font-size: 20px; }
-  #graph .dot { transform: scale(1.15); }
-  #graph .dot + text { transform: scale(1.35); }
-}
 
-@media (max-width: 30rem) {
-  #graph svg { font-size: 22px; }
-  .stats { display: grid; grid-template: auto auto / max-content 1fr; grid-auto-flow: column; }
-  .stats span:nth-child(2)::before { content: none; }
-  .stats span:nth-child(n+3)::before { margin: 0 1em; }
-  .interpretation, #count { text-wrap: pretty; }
-}
-
-@media (max-width: 23rem) {
-  .filters { column-gap: .6rem; }
-  .filters select { padding-right: 1.275rem; background-position: right .35rem center; }
-  .masthead { column-gap: .55rem; }
-  nav .links { column-gap: .5rem; font-size: .875rem; }
-  .sources a { font-size: .75rem; }
+@media (max-width: 22rem) {
+  nav.links { column-gap: .4rem; font-size: .84rem; }
   #rank .chosen { width: 5.9rem; }
-  #count { text-wrap: balance; }
+  #count { font-size: .75rem; }
 }
 </style>
 </head>
@@ -255,38 +190,23 @@ footer p { max-width: none; margin-top: 0; }
 <a class="skip" href="#rankings">Skip to results</a>
 <main id="top">
   <header>
-    <div class="masthead">
-      <h1><span>Dyna-Mat</span> benchmark</h1>
-      <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
-      <p class="stats"><span>17 models</span> <span>14 systems</span> <span>6 material classes</span> <span>300–1,500 K</span></p>
-      <svg class="waves" aria-hidden="true" viewBox="0 0 352 120" fill="none" stroke-width="8">
-        <path stroke="#d65333" d="M0 78H14C42 78 35 6 80 6S118 63 143 63S163 34 198 34S232 70 258 70S281 53 307 53S329 78 352 78"/>
-        <path stroke="#eca831" d="M0 89H16C52 89 46 17 80 17S106 74 143 74S173 45 198 45S222 81 258 81S289 64 307 64S322 89 352 89"/>
-        <path stroke="#318578" d="M0 100H16C63 100 56 28 80 28S95 85 143 85S182 56 198 56S213 92 258 92S295 75 307 75S317 100 352 100"/>
-        <path stroke="#26465c" d="M0 111H16C75 111 64 39 80 39S87 96 143 96S187 67 198 67S207 103 258 103S298 86 307 86S314 111 352 111"/>
-      </svg>
-    </div>
-    <nav aria-label="Benchmark resources">
-      <div class="links sections">
-        <a href="#plot">Accuracy and cost</a>
-        <a href="#systems">Per-system results</a>
-        <a href="#benchmark">Test your model</a>
-        <a href="#methods">Methods</a>
-      </div>
-      <div class="links sources">
-        <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
-        <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
-        <a href="https://doi.org/10.5281/zenodo.25730319">Zenodo data</a>
-      </div>
+    <h1>Dyna-Mat benchmark</h1>
+    <p>Finite-temperature molecular dynamics with machine-learned interatomic potentials.</p>
+    <p class="secondary">17 models · 14 systems · <span>6 material classes</span> · <span>300–1,500 K</span></p>
+    <nav class="links" aria-label="Benchmark resources">
+      <a href="https://arxiv.org/abs/2607.03433">Preprint</a>
+      <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark">GitHub</a>
+      <a href="https://doi.org/10.5281/zenodo.25730319">Zenodo data</a>
+      <a href="#plot">Accuracy and cost</a>
+      <a href="#systems">Per-system results</a>
+      <a href="#benchmark">Test your model</a>
+      <a href="#methods">Methods</a>
     </nav>
   </header>
   <noscript>Enable JavaScript for the interactive tables or <a href="https://github.com/mikolgawk/Finite-Temperature-MLIP-Benchmark/tree/main/paper_v2_configs/manuscript_figures/pareto_per_atom/source">download the results</a>.</noscript>
   <div id="results">
     <section id="rankings" aria-labelledby="ranking-title">
-      <div class="ranking-heading">
-        <h2 id="ranking-title">Model ranking</h2>
-        <p class="secondary" id="count" aria-live="polite"></p>
-      </div>
+      <h2 id="ranking-title">Model ranking</h2>
       <p id="scope-note" class="interpretation" aria-live="polite"></p>
       <div class="controls filters">
         <label>Systems <select id="scope"></select></label>
@@ -298,8 +218,9 @@ footer p { max-width: none; margin-top: 0; }
           <option value="4">Tier 4</option>
         </select></label>
         <label class="mobile-sort">Rank by <select id="mobile-metric"></select></label>
-        <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search"></label>
+        <label>Model <input type="search" id="query" autocomplete="off" placeholder="Search by name"></label>
       </div>
+      <p class="secondary" id="count" aria-live="polite"></p>
       <div class="table-scroll" role="region" aria-label="Model ranking" tabindex="0">
         <table id="rank">
           <caption class="sr-only">Model ranking by selected metric</caption>
@@ -307,7 +228,7 @@ footer p { max-width: none; margin-top: 0; }
         </table>
       </div>
       <p class="secondary">Select a column heading to sort the table or a model to compare it with another potential.
-        The segmented bars show the selected metric relative to its largest value across all 17 models.</p>
+        The blue bars show the selected metric relative to its largest value across all 17 models.</p>
       <p class="secondary"><strong>Cost</strong> is the mean time per MD step per atom on an NVIDIA RTX A6000.
         Only completed, stable runs contribute to the timing.</p>
       <p class="links"><button id="download">Download ranking (CSV)</button><a href="#methods">How the errors are calculated</a></p>
@@ -666,10 +587,10 @@ function drawGraph() {
     .join("");
   $("graph").innerHTML =
     `<svg viewBox="0 0 758 436" role="group" aria-label="${labels[k]} error against cost. Select a model for system results." font-size="15">
-    <text x="70" y="23" fill="var(--ink)" font-weight="600">${labels[k]} error (%)</text>
-    <g fill="var(--secondary)">${grid.join("").replaceAll("<path ", '<path stroke="var(--line)" ')}</g>
-    <path d="M70 50V351H705" stroke="var(--secondary)" fill="none"/>
-    <text x="388" y="414" fill="var(--ink)" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
+    <text x="70" y="23" fill="#21344c" font-weight="600">${labels[k]} error (%)</text>
+    <g fill="#52657a">${grid.join("").replaceAll("<path ", '<path stroke="#dfe6ef" ')}</g>
+    <path d="M70 50V351H705" stroke="#788aa2" fill="none"/>
+    <text x="388" y="414" fill="#314660" text-anchor="middle">Cost (µs/step/atom, log scale)</text>
     <path d="${path}" stroke="var(--accent)" stroke-width="1.7" stroke-dasharray="5 3" fill="none"/>${dots.join("")}</svg>`;
   $("frontier").innerHTML = front
     .map(
