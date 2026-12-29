@@ -23,7 +23,7 @@ class ProgressTests(unittest.TestCase):
         self.log = StringIO()
 
     def display(self, *flags):
-        args = parse_args(["--model", "emt", "--metrics", "energy-force", *flags])
+        args = parse_args(["--model", "chgnet", "--metrics", "energy-force", *flags])
         with redirect_stderr(self.log):
             return progress.Progress(args, {"A": ({"n_frames": 20}, None), "B": ({"n_frames": 60}, None)})
 

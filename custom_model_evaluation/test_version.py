@@ -32,7 +32,8 @@ class VersionTests(unittest.TestCase):
 
     def test_run_records_release_without_changing_resume_identity(self):
         root = Path(self.enterContext(TemporaryDirectory()))
-        args = ["--model", "emt", "--quick", "--output-dir", str(root)]
+        args = ["--model", "ase.calculators.lj:LennardJones", "--name", "test",
+                "--quick", "--output-dir", str(root)]
         self.assertEqual(cli.main(args), 0)
         path = root / "run.json"
         manifest = json.loads(path.read_text())

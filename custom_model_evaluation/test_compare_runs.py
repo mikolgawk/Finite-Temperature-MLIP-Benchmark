@@ -167,7 +167,7 @@ class CompareRunsTests(TestCase):
         args = ["--compare-runs", "a", "b"]
         self.assertEqual(parse_args(args).output_dir, Path("results/comparison").absolute())
         for flags in (args[:-1], args + ["--compare"], args + ["--resume"],
-                      args + ["--model", "emt"], args + ["--download-data"]):
+                      args + ["--model", "chgnet"], args + ["--download-data"]):
             with self.subTest(args=flags), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 parse_args(flags)
         a, b = self.save("a", [AG]), self.save("b", [AU])

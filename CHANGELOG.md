@@ -6,6 +6,8 @@ preserves the revised paper analysis.
 
 ## Unreleased
 
+- The [CPU quickstart](README.md#try-it-on-cpu) now uses CHGNet. The standalone
+  [ASE check](examples/quickstart.py) requires an explicit `--model-loader`.
 - `--download-data` now uses the [Zenodo v2 release](https://doi.org/10.5281/zenodo.25730319)
   by default. It covers 13 of 14 paper systems, including CuAu and Pt/water,
   and omits high-pressure hydrogen and all energy and force labels.

@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["ase==3.27.0", "h5py>=3.11", "numpy>=1.26"]
 # ///
-"""Test the custom ASE runner on a generated 32-atom silver cell."""
+"""Test an energy-and-force ASE loader on a generated 32-atom silver cell."""
 
 import argparse
 import csv
@@ -13,8 +13,7 @@ from tempfile import mkdtemp
 import h5py
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from custom_model_evaluation.md_eager import _ase_runner
 from custom_model_evaluation.demo import prepare_input, SYSTEM, STEPS
@@ -37,8 +36,8 @@ def check_output(directory, natoms):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-loader", default=str(HERE / "ase_emt.py"),
-                        help="ASE loader path or module, optionally followed by :FUNCTION")
+    parser.add_argument("--model-loader", required=True,
+                        help="ASE loader path or module, optionally followed by :FUNCTION (disable stress)")
     parser.add_argument("--output-dir", type=Path,
                         help="New directory for this test (default: a fresh folder under output/quickstart)")
     args = parser.parse_args()

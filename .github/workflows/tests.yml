@@ -74,7 +74,7 @@ jobs:
       - name: Run short ASE and TorchSim simulations
         if: matrix.suite == 'integration'
         run: |
-          .venv/bin/python benchmark.py --model emt --device cpu --quick
+          .venv/bin/python benchmark.py --model ase.calculators.lj:LennardJones --name lj-ase --device cpu --quick
           .venv/bin/python benchmark.py --model examples/torchsim_lj.py \
             --backend torchsim --device cpu --name lj --quick
           .venv/bin/python -m pytest -q -rs \

@@ -33,8 +33,7 @@ omit `--auto-env`.
 | `orb-v2`, `orb-v3-omat` (conservative inf), `orb-v3-direct-omat` (direct 20) | `orb-models==0.6.2` |
 
 MACE, MatterSim and Orb may download the selected weights on first use.
-The provider's terms apply to each model. For the ASE-only demonstration,
-use `--model emt` in the [quickstart](../README.md#try-it-on-cpu).
+The provider's terms apply to each model.
 
 ## Use your own weights
 

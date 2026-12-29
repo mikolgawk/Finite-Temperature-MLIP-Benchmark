@@ -43,7 +43,7 @@ class PreflightTests(unittest.TestCase):
                                   thermostat_coupling_constant=40, stress_print_stride=1)
         return path
 
-    def invoke(self, *options, model="emt"):
+    def invoke(self, *options, model="ase.calculators.emt:EMT"):
         meta = self.root / "md_metadata.json"
         meta.write_text(json.dumps(self.catalog))
         log = StringIO()
@@ -58,15 +58,17 @@ class PreflightTests(unittest.TestCase):
     def test_check_is_independent_of_quick_and_scoring(self):
         for option in ("--quick", "--resume", "--compare", "--list-models", "--list-systems"):
             with self.subTest(option=option), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                parse_args(["--model", "emt", "--check", option])
+                parse_args(["--model", "chgnet", "--check", option])
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             parse_args(["--check", "--download-data"])
         args = parse_args(["--check", "--model", "chgnet", "--auto-env", "--download-data"])
         self.assertTrue(args.auto_env and args.download_data and args.check)
 
     def test_unnamed_loader_check_never_integrates(self):
-        self.assertEqual(self.invoke(model=EXAMPLES / "ase_emt.py"), 0, self.text)
-        self.assertIn("ase_emt.py", self.text)
+        loader = self.root / "calculator.py"
+        loader.write_text("from ase.calculators.lj import LennardJones as make_calculator\n")
+        self.assertEqual(self.invoke(model=loader), 0, self.text)
+        self.assertIn(loader.name, self.text)
         self.assertIn("1/1 systems ready", self.text)
         self.assertIn("E/F ms", self.text)
         self.assertRegex(self.text, r"silver\s+local\s+32\s+Ag\s+OK\s+OK\s+OK\s+\d+\.\d+\s+OK")

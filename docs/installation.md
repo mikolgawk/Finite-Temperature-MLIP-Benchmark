@@ -7,23 +7,9 @@ paper scripts and predates this command.
 ## First run
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-make sure it is on your `PATH`. If you already ran the README example,
-continue to [built-in models](#automatic-environments) or [custom loaders](#bring-your-own-model).
-
-```bash
-uv --version
-uv run --script benchmark.py --model emt --quick
-```
-
-The [CPU example](../examples/ase_emt.py) uses ASE's built-in EMT calculator
-on generated silver. The first run can download Python and dependencies.
-It needs no model weights, GPU or AIMD files. Look under `results/emt-quick/`
-for the trajectory and timing record. For a fresh run, add a new name
-such as `--name emt-second`. Benchmark scores require [reference data](reference_data.md).
-
-The smaller [ASE-only check](../examples/quickstart.py) is available
-with `uv run --script examples/quickstart.py`. It creates a fresh folder
-under `output/quickstart/` each time.
+make sure it is on your `PATH`. To check a built-in model, use Python 3.10
+or later and follow the [CHGNet quickstart](../README.md#try-it-on-cpu).
+For your own ASE or TorchSim loader, go to [Bring your own model](#bring-your-own-model).
 
 ## Automatic environments
 
@@ -60,18 +46,18 @@ source .venv/bin/activate
 uv pip install -r benchmark.py
 ```
 
-You can now run the [ASE example](custom_models.md#ase). For the
-[TorchSim example](custom_models.md#torchsim) on CPU, also install the
-following packages.
+Install your model's dependencies in the same environment and follow the
+[ASE loader guide](custom_models.md#ase). For the [TorchSim example](custom_models.md#torchsim)
+on CPU, also install the following packages.
 
 ```bash
 uv pip install --torch-backend cpu "torch==2.8.0" "torch-sim-atomistic==0.6.1"
 ```
 
 For GPU runs, use a PyTorch build compatible with your hardware in place of
-the CPU build. Install your potential in the same environment. Use its
-`python` to run [the benchmark](custom_models.md). The isolated environment
-created by `uv run --script benchmark.py` cannot see your custom packages.
+the CPU build. Use your environment's `python` to run [the benchmark](custom_models.md).
+The isolated environment created by `uv run --script benchmark.py` cannot
+see your custom packages.
 
 ## Run the paper models
 

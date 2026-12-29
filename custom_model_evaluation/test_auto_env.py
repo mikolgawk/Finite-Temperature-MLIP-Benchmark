@@ -26,7 +26,8 @@ class AutoEnvTests(unittest.TestCase):
             self.assertEqual(path.parent, self.root)
             self.assertEqual(path, plans.setdefault(family, path))
             self.assertIn(presets.PACKAGES[family], spec["requirements"])
-            self.assertEqual("torch==2.8.0" in spec["requirements"], family != "emt")
+            self.assertIn("ase==3.27.0", spec["requirements"])
+            self.assertIn("torch==2.8.0", spec["requirements"])
         self.assertEqual(len(set(plans.values())), len(plans))
         gpu, spec = auto_env.environment("mattersim", "cuda:1")
         self.assertEqual(gpu, auto_env.environment("mattersim-v1-5m", "cuda")[0])
@@ -125,7 +126,7 @@ class AutoEnvTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "Linux/WSL launcher")
     def test_missing_uv_and_unmanaged_directory(self):
-        path, spec = auto_env.environment("emt", "cpu")
+        path, spec = auto_env.environment("chgnet", "cpu")
         with patch.object(auto_env.shutil, "which", return_value=None), \
                 patch.object(auto_env.subprocess, "run") as invoke:
             with self.assertRaisesRegex(RuntimeError, "Install uv"):

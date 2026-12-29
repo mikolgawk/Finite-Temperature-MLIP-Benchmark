@@ -17,7 +17,7 @@ from .presets import PACKAGES, PRESETS
 
 
 PYTHON = "3.12"
-BASE = (PACKAGES["emt"], "numpy>=1.26", "h5py>=3.11", "pandas>=2.2",
+BASE = ("ase==3.27.0", "numpy>=1.26", "h5py>=3.11", "pandas>=2.2",
         "scipy>=1.13", "mdtraj>=1.10", "matplotlib>=3.8")
 SCRIPT = Path(__file__).resolve().parents[1] / "benchmark.py"
 
@@ -31,9 +31,7 @@ def environment(model, device):
         backend = "cu128"
     else:
         raise ValueError("--auto-env supports --device cpu or cuda[:N]. For other devices use your own environment.")
-    packages = list(BASE)
-    if family != "emt":
-        packages.extend(("torch==2.8.0", PACKAGES[family]))
+    packages = [*BASE, "torch==2.8.0", PACKAGES[family]]
     if family == "mattersim":
         packages.extend(("torchvision==0.23.0", "torchaudio==2.8.0"))
     spec = dict(python=PYTHON, platform=sys.platform, machine=platform.machine(),
@@ -83,9 +81,8 @@ def prepare(directory, spec, env):
         # A failed repair must never look successful once uv recreates bin/python.
         ready.unlink(missing_ok=True)
         create = [uv, "venv", "--no-config", "--quiet", "--allow-existing", "--python", PYTHON, str(directory)]
-        install = [uv, "pip", "install", "--no-config", "--quiet", "--python", str(python)]
-        if spec["family"] != "emt":
-            install += ["--torch-backend", spec["backend"]]
+        install = [uv, "pip", "install", "--no-config", "--quiet", "--python", str(python),
+                   "--torch-backend", spec["backend"]]
         try:
             subprocess.run(create, env=env, check=True)
             subprocess.run([*install, *spec["requirements"]], env=env, check=True)

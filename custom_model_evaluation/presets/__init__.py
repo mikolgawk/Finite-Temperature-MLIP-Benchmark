@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from functools import partial
 from importlib import metadata
-from pathlib import Path
 
 from .._files import file_sha256
 
@@ -12,7 +11,6 @@ from .._files import file_sha256
 # Use distinct keys for published weights and user-specified files. CHGNet's
 # single preset also accepts a trainer checkpoint in place of the bundled one.
 PRESETS = {
-    "emt": ("emt", "ASE silver example"),
     "chgnet": ("chgnet", "CHGNet 0.3.0 or --checkpoint FILE"),
     "mace-mp-0": ("mace", "MACE-MP-0 medium"),
     "mace-mpa-0": ("mace", "MACE-MPA-0 medium"),
@@ -27,7 +25,6 @@ PRESETS = {
 }
 
 PACKAGES = {
-    "emt": "ase==3.27.0",
     "chgnet": "chgnet==0.4.2",
     "mace": "mace-torch==0.3.16",
     "mattersim": "mattersim==1.2.5",
@@ -69,8 +66,6 @@ def configure(args, parser):
             parser.error(f"Expected a nonempty checkpoint file at {args.checkpoint}")
     if args.head is not None and (args.model != "mace" or not args.head.strip()):
         parser.error("--head NAME requires --model mace with a local checkpoint and nonempty head name")
-    if args.model == "emt" and args.device not in (None, "cpu"):
-        parser.error("ASE EMT uses --device cpu")
     args.device = args.device or "cpu"
     args.name = args.name or (args.model + "-custom" if args.checkpoint else args.model)
 
@@ -97,9 +92,6 @@ def manifest(args):
 
 def loader(args, load_module):
     family = PRESETS[args.model][0]
-    if family == "emt":
-        module = load_module(str(Path(__file__).resolve().parents[2] / "examples/ase_emt.py"))
-        return module, module.make_calculator
     module = load_module(f"{__name__}.{family}")
     kwargs = {"preset": args.model}
     if args.checkpoint is not None:

@@ -30,7 +30,7 @@ class CommandTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.output = self.root / "out"
-        self.loader = EXAMPLES / "ase_emt.py"
+        self.loader = "ase.calculators.emt:EMT"
         self.metadata = self.root / "md_metadata.json"
         self.args = ["--name", "example", "--device", "cpu", "--output-dir", str(self.output)]
 

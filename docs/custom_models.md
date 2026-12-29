@@ -13,26 +13,15 @@ If your model cannot handle Ag, skip to [checking a supported system](#check-com
 
 ### ASE
 
-Try the [EMT loader](../examples/ase_emt.py).
+In `my_model.py`, define `make_calculator()` to load your weights and return
+an ASE `Calculator`. Its `implemented_properties` must include `energy` and
+`forces`. Supply a scalar total energy in eV and an `(N, 3)` force array in
+eV/Å. To receive the device requested on the command line, declare
+`make_calculator(*, device="cpu")`.
 
 ```bash
-python benchmark.py --model examples/ase_emt.py --name custom-emt --quick --device cpu
+python benchmark.py --model my_model.py --name my-mlip --quick --device cpu
 ```
-
-Save a factory like this in `my_model.py`. Replace the import and
-constructor with the ones for your potential and load your checkpoint here.
-
-```python
-from ase.calculators.emt import EMT
-
-def make_calculator():
-    return EMT()
-```
-
-Return an ASE `Calculator` that advertises `energy` and `forces` in
-`implemented_properties`. Supply a scalar total energy in eV and an
-`(N, 3)` force array in eV/Å. Declare `device` in the function signature
-to receive the requested device as a string.
 
 ### TorchSim
 
@@ -201,6 +190,15 @@ For both `--check` and benchmark runs, exit codes are 0 on success
 reporting errors. Fix the reported problem before retrying.
 
 ## Use the lower-level runners
+
+The [standalone ASE check](../examples/quickstart.py) calls `make_calculator()`
+without arguments. The calculator must provide energy and forces without
+advertising stress. Run it in your model environment. Each run creates a
+fresh directory under `output/quickstart/`.
+
+```bash
+python examples/quickstart.py --model-loader my_model.py
+```
 
 For MD-only integration with the [paper analysis scripts](computing_metrics.md),
 the original entry points remain available. These expect a zero-argument,

@@ -242,7 +242,7 @@ class DownloadTests(unittest.TestCase):
     def test_check_reports_all_explicit_systems_on_partial_download(self):
         self.target.parent.mkdir(parents=True)
         self.target.write_bytes(XYZ)
-        self.assertEqual(self.command("--check", "--model", "emt", "--metrics", "timing",
+        self.assertEqual(self.command("--check", "--model", "ase.calculators.lj:LennardJones", "--metrics", "timing",
                                       "--download-data", "--system", KEY, MISSING), 1)
         self.assertIn("1/2 systems ready", self.log.getvalue())
         self.assertIn("absent from the public release", self.log.getvalue())

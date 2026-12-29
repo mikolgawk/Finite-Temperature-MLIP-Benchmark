@@ -9,16 +9,17 @@ measure the time per MD step per atom.
 
 ## Try it on CPU
 
-[Install uv](docs/installation.md#first-run) and run from the repository root
-in Linux or WSL. The first run can download Python and dependencies.
+From the repository root on Linux or WSL, use Python 3.10+ and
+[uv](docs/installation.md#first-run) to test CHGNet.
 
 ```bash
-uv run --script benchmark.py --model emt --quick
+python3 benchmark.py --model chgnet --auto-env --quick
 ```
 
-This runs 10 steps on 32 generated silver atoms without weights or reference
-data. Look in `results/emt-quick/` for the trajectory and timing. Quick tests
-produce no accuracy scores.
+The first run prepares a [cached environment](docs/installation.md#automatic-environments)
+with CHGNet and its bundled weights. It runs 10 MD steps on 32 generated
+silver atoms and saves the trajectory and timing in `results/chgnet-quick/`.
+This check needs no reference data and produces no accuracy scores.
 
 ## Benchmark your model
 
@@ -30,8 +31,8 @@ produce no accuracy scores.
 | A MACE, CHGNet or MatterSim checkpoint | [Load your weights](docs/models.md#use-your-own-weights), e.g. `--model mace --checkpoint trained.model` |
 | Another potential | Write a small [ASE](docs/custom_models.md#ase) or [TorchSim](docs/custom_models.md#torchsim) loader |
 
-Check CHGNet on the first CuZrAl frame with Python 3.10+ and uv. The first
-run prepares a CPU environment and downloads the [242 MB archive](docs/reference_data.md) from Zenodo.
+Download the [242 MB reference archive](docs/reference_data.md) from Zenodo
+and check CHGNet on the first CuZrAl frame.
 
 ```bash
 python3 benchmark.py --model chgnet --auto-env --system bulkCuZrAl --download-data --check

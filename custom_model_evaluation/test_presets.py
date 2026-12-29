@@ -46,26 +46,29 @@ class PresetTests(unittest.TestCase):
                 self.assertTrue(callable(model.factory))
                 self.assertTrue(callable(model.stress_factory))
 
-    def test_emt_quick_and_resume(self):
-        args = ["--model", "emt", "--quick", "--output-dir", str(self.out)]
+    def test_pretrained_quick_and_resume(self):
+        package = {"package": "chgnet", "version": "0.4.2"}
+        self.enterContext(patch.object(presets, "package_info", return_value=package))
+        self.enterContext(patch("custom_model_evaluation.presets.chgnet.make_calculator", return_value=EMT()))
+        args = ["--model", "chgnet", "--quick", "--output-dir", str(self.out)]
         self.assertEqual(main(args), 0)
         manifest = json.loads((self.out / "run.json").read_text())
-        self.assertEqual(manifest["model"], "emt")
-        self.assertEqual(manifest["preset"]["package"], "ase")
+        self.assertEqual(manifest["model"], "chgnet")
+        self.assertEqual(manifest["preset"]["package"], package["package"])
         with patch.object(Adapter, "run_md", side_effect=AssertionError("repeated MD")):
             self.assertEqual(main(args + ["--resume"]), 0)
 
     def test_ambiguous_or_unsupported_options_fail_early(self):
         weight = ["--checkpoint", str(self.checkpoint)]
         cases = [
-            ["--list-models", "--download-data"], ["--list-models", "--model", "emt"],
+            ["--list-models", "--download-data"], ["--list-models", "--model", "chgnet"],
             ["--model", "mace"], ["--model", "mattersim"],
             ["--model", "mace-mp-0", *weight], ["--model", "chgnet", "--head", "foo"],
             ["--model", "test.py", "--name", "test", *weight],
             ["--model", "mace", "--checkpoint", str(self.root)],
             ["--model", "chgnet", "--checkpoint", str(self.root / "missing")],
             ["--model", "orb-v2", "--backend", "torchsim"],
-            ["--model", "chgnet", "--accelerated"], ["--model", "emt", "--device", "cuda"],
+            ["--model", "chgnet", "--accelerated"],
         ]
         for args in cases:
             with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as err:
